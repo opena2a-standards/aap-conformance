@@ -42,6 +42,10 @@ What this suite verifies:
 | AAP §9.2 must-reject: unknown header parameter, including `crit` (closed v1 header) | `fixtures/cgt-compact-crit-header.json` |
 | AAP §9.2 must-reject: duplicate protected-header member (last-wins/first-wins parser split; strict parse required) | `fixtures/cgt-compact-duplicate-header-member.json` |
 | RFC 7519 §4.1.4 must-reject: expired token (byte-identical to the valid CGT; only the pinned clock differs) | `fixtures/cgt-compact-expired.json` |
+| RFC 7519 §4.1.4 must-reject: expired token with the pinned clock written with a zero fraction (`1780315501.0`), which is read as that integer (token bytes identical to the expired fixture) | `fixtures/cgt-compact-expired-clock-zero-fraction.json` |
+| Verifier clock must-reject: `clockNumericDate` with a fraction (`1780315501.5`); the clock is whole seconds within ±(2^53 - 1) and is checked before the token is parsed, so expiry is never left unjudged (token bytes identical to the expired fixture) | `fixtures/cgt-compact-clock-fraction.json` |
+| Verifier clock must-reject: no `clockNumericDate` (the token is refused, not accepted with expiry unjudged) | `fixtures/cgt-compact-clock-absent.json` |
+| Verifier clock must-reject: `clockNumericDate` 2^53 (`9007199254740992`), past the safe-integer range, where a JSON number no longer names the same integer in every implementation | `fixtures/cgt-compact-clock-unsafe-integer.json` |
 | AAP §4.2 must-reject: missing REQUIRED claim (`trust_class`) | `fixtures/cgt-compact-missing-trust-class.json` |
 | AAP §8.1 must-reject: malformed `jti` (uppercase hex) | `fixtures/cgt-compact-jti-uppercase.json` |
 | AAP §8.1 must-reject: replayed `jti` (the valid CGT presented twice to the same verifier; the first presentation is accepted, the second rejects) | `fixtures/cgt-compact-replayed.json` |
@@ -77,7 +81,7 @@ What this suite verifies:
 Each negative fixture is valid in every respect except the one defect it
 pins, so a verifier that skips that verification step (and only that step)
 wrongly ACCEPTs it. Expected outcomes pin the reject category
-(`MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `BAD_SIGNATURE`,
+(`CLOCK_INVALID`, `MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `BAD_SIGNATURE`,
 `CLAIM_SCHEMA`, `CRIT_UNLISTED`, `CRIT_NOT_UNDERSTOOD`, `EXPIRED`,
 `TTL_WINDOW`, `CNF_MISMATCH`, `DELEGATOR_INVALID`, `SCOPE_NOT_SUBSET`,
 `NOT_ATTENUATED`, `HYBRID_INCOMPLETE`, `REPLAYED_JTI`), so rejecting for the wrong reason also

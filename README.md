@@ -31,7 +31,7 @@ PASS  fixtures/ait-compact-valid.json  [ait]
        observed: ACCEPT
 ...
 
-summary: 44 pass, 0 fail (44 fixtures)
+summary: 48 pass, 0 fail (48 fixtures)
 ```
 
 This suite is the fifth in the family, alongside

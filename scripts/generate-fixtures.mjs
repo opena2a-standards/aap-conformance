@@ -106,6 +106,9 @@ const IAT = 1780315200;
 const CLOCK = IAT + 30;
 // One second past the CGT exp (IAT + 300).
 const CLOCK_PAST_CGT_EXP = IAT + 301;
+// 2^53: the first integer past the safe-integer range, ±(2^53 - 1), that a
+// verifier clock must lie in.
+const CLOCK_PAST_SAFE_RANGE = 2 ** 53;
 
 const sha256hex = (s) => createHash("sha256").update(s).digest("hex");
 const ATX_REFERENCE = "sha256:" + sha256hex("aap-example-atx");
@@ -462,6 +465,21 @@ const state = (kids, clock = CLOCK) => ({
   keys: kids.map(keyRef),
 });
 
+// A JSON number written exactly as `text`. JSON.stringify writes a number in
+// its shortest form, so a clock of 1780315501.0 would be written 1780315501
+// and its fixture would test the integer clock again. JSON.stringify writes
+// rawNumber(text) as a tagged string, and the write step below replaces that
+// string with `text`, unquoted.
+const JSON_NUMBER = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+const RAW_NUMBER_TAG = "aap-conformance:raw-number:";
+const RAW_NUMBER_STRING = new RegExp(`"${RAW_NUMBER_TAG}(${JSON_NUMBER})"`, "g");
+function rawNumber(text) {
+  if (!new RegExp(`^${JSON_NUMBER}$`).test(text)) {
+    throw new Error(`rawNumber: ${JSON.stringify(text)} is not a JSON number`);
+  }
+  return { toJSON: () => RAW_NUMBER_TAG + text };
+}
+
 // --- fixtures -------------------------------------------------------------------
 
 // The four spec-repo ACCEPT tokens (byte-identical to examples/tokens/*.jwt at
@@ -731,6 +749,64 @@ fixture("cgt-compact-expired", {
   spec: [ref("§4.3 TTL Tiers"), { id: "RFC 7519", ref: "https://datatracker.ietf.org/doc/html/rfc7519", section: "§4.1.4 (exp)" }],
   verifierState: state(["broker-key-1"], CLOCK_PAST_CGT_EXP),
   expected: { verifyResult: "REJECT", rejectCategory: "EXPIRED", reasonContains: "expired" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+// The verifier clock (verifierState.clockNumericDate) is whole seconds: a safe
+// integer, within ±(2^53 - 1). Both reference verifiers check it first, before
+// the token is parsed. These four fixtures carry cgt-compact-expired's token
+// bytes and keys; only the clock differs.
+const RFC7519_EXP = { id: "RFC 7519", ref: "https://datatracker.ietf.org/doc/html/rfc7519", section: "§4.1.4 (exp)" };
+
+fixture("cgt-compact-expired-clock-zero-fraction", {
+  description:
+    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs: one second past exp, written with a zero fraction (1780315501.0). A clock written with a zero fraction is read as that integer (JSON.parse cannot tell 1780315501.0 from 1780315501, and Python's json.loads gives a float whose is_integer() is true), so the clock is valid and expiry is the sole defect. Verifier MUST REJECT with EXPIRED.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
+  verifierState: state(["broker-key-1"], rawNumber(`${CLOCK_PAST_CGT_EXP}.0`)),
+  expected: { verifyResult: "REJECT", rejectCategory: "EXPIRED", reasonContains: "expired" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+fixture("cgt-compact-clock-fraction", {
+  description:
+    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 1780315501.5, a number with a fraction. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; a clock that is not one is refused, not skipped, so expiry is never left unjudged. Verifier MUST REJECT with CLOCK_INVALID.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
+  verifierState: state(["broker-key-1"], CLOCK_PAST_CGT_EXP + 0.5),
+  expected: { verifyResult: "REJECT", rejectCategory: "CLOCK_INVALID", reasonContains: "clock" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+fixture("cgt-compact-clock-absent", {
+  description:
+    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt) with no verifier clock: verifierState carries the trusted key and no clockNumericDate. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; without a clock expiry cannot be judged, so the token is refused, not accepted unjudged. Verifier MUST REJECT with CLOCK_INVALID.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
+  verifierState: { keys: [keyRef("broker-key-1")] },
+  expected: { verifyResult: "REJECT", rejectCategory: "CLOCK_INVALID", reasonContains: "clock" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+fixture("cgt-compact-clock-unsafe-integer", {
+  description:
+    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 9007199254740992 (2^53), the first integer past the safe-integer range ±(2^53 - 1). Past that range a JSON number does not name the same integer in every implementation (JSON.parse reads 9007199254740993 as 9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. Verifier MUST REJECT with CLOCK_INVALID.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
+  verifierState: state(["broker-key-1"], CLOCK_PAST_SAFE_RANGE),
+  expected: { verifyResult: "REJECT", rejectCategory: "CLOCK_INVALID", reasonContains: "clock" },
   schemaValid: true,
   headerSchemaValid: true,
   token: CGT_TOKEN,
@@ -1244,7 +1320,7 @@ fixture("cgt-hybrid-missing-mldsa65", {
 mkdirSync(FIXTURES, { recursive: true });
 for (const [name, doc] of fixtures) {
   const path = join(FIXTURES, `${name}.json`);
-  writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
+  writeFileSync(path, JSON.stringify(doc, null, 2).replace(RAW_NUMBER_STRING, "$1") + "\n");
   console.log(`wrote fixtures/${name}.json`);
 }
 

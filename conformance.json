@@ -220,6 +220,69 @@
       "description": "The §4.2 CGT claim set with a header declaring kid broker-key-1, but the signature was produced by broker-key-2. The claims are schema-valid and unexpired; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
     },
     {
+      "fixture": "fixtures/cgt-compact-clock-absent.json",
+      "name": "aap-v1/cgt-compact-clock-absent",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[CLOCK_INVALID]",
+      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt) with no verifier clock: verifierState carries the trusted key and no clockNumericDate. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; without a clock expiry cannot be judged, so the token is refused, not accepted unjudged. Verifier MUST REJECT with CLOCK_INVALID."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-clock-fraction.json",
+      "name": "aap-v1/cgt-compact-clock-fraction",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[CLOCK_INVALID]",
+      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 1780315501.5, a number with a fraction. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; a clock that is not one is refused, not skipped, so expiry is never left unjudged. Verifier MUST REJECT with CLOCK_INVALID."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-clock-unsafe-integer.json",
+      "name": "aap-v1/cgt-compact-clock-unsafe-integer",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[CLOCK_INVALID]",
+      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 9007199254740992 (2^53), the first integer past the safe-integer range ±(2^53 - 1). Past that range a JSON number does not name the same integer in every implementation (JSON.parse reads 9007199254740993 as 9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. Verifier MUST REJECT with CLOCK_INVALID."
+    },
+    {
       "fixture": "fixtures/cgt-compact-cnf-bad-proof-signature.json",
       "name": "aap-v1/cgt-compact-cnf-bad-proof-signature",
       "fixtureType": "cgt",
@@ -473,6 +536,27 @@
       ],
       "expected": "REJECT[MALFORMED_HEADER]",
       "description": "A CGT whose protected header bytes contain the alg member twice: {\"alg\":\"EdDSA\",...,\"alg\":\"none\"}. A last-wins JSON parser sees alg none; a first-wins parser sees alg EdDSA and a signature that verifies — the classic duplicate-member smuggling split. A verifier MUST strict-parse the protected header and reject duplicate members (§9.2 closed header; RFC 8259 duplicate names are undefined behavior). Verifier MUST REJECT with MALFORMED_HEADER."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-expired-clock-zero-fraction.json",
+      "name": "aap-v1/cgt-compact-expired-clock-zero-fraction",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs: one second past exp, written with a zero fraction (1780315501.0). A clock written with a zero fraction is read as that integer (JSON.parse cannot tell 1780315501.0 from 1780315501, and Python's json.loads gives a float whose is_integer() is true), so the clock is valid and expiry is the sole defect. Verifier MUST REJECT with EXPIRED."
     },
     {
       "fixture": "fixtures/cgt-compact-expired.json",
