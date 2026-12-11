@@ -13,12 +13,22 @@ Check order is pinned and MUST match verifiers/node/verify.mjs exactly —
 the parity gate compares reject categories, so both implementations must
 discover the same defect first:
 
+    CLOCK_INVALID >
     MALFORMED_TOKEN > MALFORMED_HEADER > UNKNOWN_HEADER_PARAM > UNKNOWN_ALG >
     UNKNOWN_KEY > BAD_SIGNATURE > HYBRID_INCOMPLETE > MALFORMED_PAYLOAD >
     CLAIM_SCHEMA > CRIT_UNLISTED > CRIT_NOT_UNDERSTOOD > EXPIRED > TTL_WINDOW >
     CNF_MISMATCH > (DELEGATOR_INVALID >) SCOPE_NOT_SUBSET > NOT_ATTENUATED >
     REPLAYED_JTI
 
+CLOCK_INVALID is judged first, before the token is parsed, so the verdict on
+a bad clock does not depend on the token. verifierState.clockNumericDate is
+the verification time in whole seconds and must be a safe integer, within
+±(2^53 - 1): a clock that is absent, null, a boolean, a string, a number with
+a fraction, or an integer outside that range rejects. A number written with a
+zero fraction (1780315501.0) is read as that integer: json.loads gives a
+float, which is accepted when is_integer() is true and it is inside the
+range, and JSON.parse cannot tell it from 1780315501. The range is shared
+because past it Python and JavaScript read the same JSON number differently.
 HYBRID_INCOMPLETE sits after BAD_SIGNATURE: the family gate (AAP-SPEC §9.4:
 every declared entry verifies; a general-form token declaring any ML-DSA-65
 entry MUST carry ≥1 Ed25519 AND ≥1 ML-DSA-65 entry; a suite the verifier's
@@ -83,6 +93,15 @@ SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 # RFC 9964). ML-DSA-44/87, though JOSE-registered, are NOT in the AAP registry.
 SUITE_REGISTRY = ("EdDSA", "ML-DSA-65")
 BAC_TTL_SECONDS = 60  # AAP-SPEC §6.1
+# The verifier clock (verifierState.clockNumericDate) is whole seconds within
+# ±(2^53 - 1), the range in which a JSON number names the same integer in
+# Python and JavaScript. The category and reason match the Node verifier's.
+MAX_SAFE_INTEGER = 2**53 - 1
+CLOCK_INVALID = "CLOCK_INVALID"
+CLOCK_INVALID_REASON = (
+    "verifier clock is not a safe integer: verifierState.clockNumericDate must be "
+    "whole seconds from -(2^53 - 1) to 2^53 - 1"
+)
 
 # AAP-SPEC §4.4.1: the wire value of an authorization_details entry `type` is
 # the registry URI; the short name is the registry key.
@@ -914,6 +933,22 @@ class Result:
         return f"REJECT[{self.category}: {self.reason}]"
 
 
+def _clock_seconds(value: Any) -> int | None:
+    """The verifier clock `value` as integer seconds, or None when it is not a safe integer.
+
+    A float is read as that integer when is_integer() is true and it is inside
+    ±(2^53 - 1): json.loads gives a float for a number written with a zero
+    fraction, such as 1780315501.0, which JSON.parse reads as 1780315501.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int) and -MAX_SAFE_INTEGER <= value <= MAX_SAFE_INTEGER:
+        return int(value)
+    return None
+
+
 def verify_fixture(fixture: dict) -> Result:
     # §8.1 replay prevention: one jti cache per verifier lifetime. A fixture may
     # present its token `presentations` times (default 1); the expected verdict
@@ -934,10 +969,14 @@ def verify_fixture(fixture: dict) -> Result:
 def verify_presentation(fixture: dict, jti_cache: dict[str, int]) -> Result:
     verifier_state = fixture.get("verifierState", {})
     keys = build_key_set(verifier_state)
-    clock = verifier_state.get("clockNumericDate")
+    clock = _clock_seconds(verifier_state.get("clockNumericDate"))
     fixture_type = fixture.get("fixtureType")
 
     try:
+        # The verifier clock is judged first, before the token is parsed, so the
+        # verdict on a bad clock does not depend on the token.
+        if clock is None:
+            _reject(CLOCK_INVALID, CLOCK_INVALID_REASON)
         if fixture.get("tokenForm") == "general":
             required = verifier_state.get("requiredSuites")
             required_suites = tuple(required) if isinstance(required, list) else ()

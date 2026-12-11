@@ -13,12 +13,23 @@
 // the parity gate compares reject categories, so both implementations must
 // discover the same defect first:
 //
+//   CLOCK_INVALID >
 //   MALFORMED_TOKEN > MALFORMED_HEADER > UNKNOWN_HEADER_PARAM > UNKNOWN_ALG >
 //   UNKNOWN_KEY > BAD_SIGNATURE > HYBRID_INCOMPLETE > MALFORMED_PAYLOAD >
 //   CLAIM_SCHEMA > CRIT_UNLISTED > CRIT_NOT_UNDERSTOOD > EXPIRED > TTL_WINDOW >
 //   CNF_MISMATCH > (DELEGATOR_INVALID >) SCOPE_NOT_SUBSET > NOT_ATTENUATED >
 //   REPLAYED_JTI
 //
+// CLOCK_INVALID is judged first, before the token is parsed, so the verdict on
+// a bad clock does not depend on the token. verifierState.clockNumericDate is
+// the verification time in whole seconds and must be a safe integer, within
+// ±(2^53 - 1) (Number.isSafeInteger): a clock that is absent, null, a boolean,
+// a string, a number with a fraction, or an integer outside that range
+// rejects. A number written with a zero fraction (1780315501.0) is read as
+// that integer: JSON.parse cannot tell it from 1780315501, and verify.py
+// accepts the float json.loads gives when is_integer() is true and it is
+// inside the range. The range is shared because past it JavaScript and Python
+// read the same JSON number differently.
 // HYBRID_INCOMPLETE sits after BAD_SIGNATURE: the family gate (AAP-SPEC §9.4:
 // every declared entry verifies; a general-form token declaring any ML-DSA-65
 // entry MUST carry ≥1 Ed25519 AND ≥1 ML-DSA-65 entry; a suite the verifier's
@@ -70,9 +81,11 @@
 // or tokenGeneral, verifierState, delegation, presentation, presentations);
 // `expected` is not read. A rejection is returned with its category and reason
 // (null and "" on accept); any other error is thrown. This file reads no clock:
-// verifierState.clockNumericDate is the verification time, and without an
-// integer clock expiry is not judged. verifyFixture presents the token
-// `presentations` times (default 1, also used for a value that is not an
+// verifierState.clockNumericDate is the verification time in whole seconds,
+// and a value that is not a safe integer (absent, null, a boolean, a string, a
+// number with a fraction, or an integer outside ±(2^53 - 1)) is rejected with
+// category CLOCK_INVALID before the token is read. verifyFixture presents the
+// token `presentations` times (default 1, also used for a value that is not an
 // integer) against a new jti cache and returns the last result; it throws a
 // RangeError ("presentations must be at least 1") when `presentations` is an
 // integer below 1, since that asks for no presentation. verifyPresentation
@@ -94,6 +107,13 @@ const SHA256_REF_RE = /^sha256:[0-9a-f]{64}$/;
 // RFC 9964). ML-DSA-44/87, though JOSE-registered, are NOT in the AAP registry.
 const SUITE_REGISTRY = ["EdDSA", "ML-DSA-65"];
 const BAC_TTL_SECONDS = 60; // AAP-SPEC §6.1
+// The verifier clock (verifierState.clockNumericDate) is whole seconds within
+// ±(2^53 - 1), the range in which a JSON number names the same integer in
+// JavaScript and Python. The category and reason match the Python verifier's.
+const CLOCK_INVALID = "CLOCK_INVALID";
+const CLOCK_INVALID_REASON =
+  "verifier clock is not a safe integer: verifierState.clockNumericDate must be " +
+  "whole seconds from -(2^53 - 1) to 2^53 - 1";
 
 // AAP-SPEC §4.4.1: the wire value of an authorization_details entry `type` is
 // the registry URI; the short name is the registry key.
@@ -1001,6 +1021,9 @@ export function verifyPresentation(fixture, jtiCache) {
   const fixtureType = fixture.fixtureType;
 
   try {
+    // The verifier clock is judged first, before the token is parsed, so the
+    // verdict on a bad clock does not depend on the token.
+    if (!Number.isSafeInteger(clock)) reject(CLOCK_INVALID, CLOCK_INVALID_REASON);
     let claims;
     if (fixture.tokenForm === "general") {
       const requiredSuites = Array.isArray(fixture.verifierState?.requiredSuites)

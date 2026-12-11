@@ -10,7 +10,12 @@ The fixtures are implementation-neutral: read a fixture, feed
 `token` (compact) or `tokenGeneral` (JWS General JSON Serialization) to your
 verifier configured with `verifierState.keys` (Ed25519 OKP and ML-DSA-65
 AKP public JWKs) and `verifierState.clockNumericDate`, and compare your
-verdict with `expected`. Where present, `verifierState.requiredSuites` is
+verdict with `expected`. `verifierState.clockNumericDate` is the
+verification time in whole seconds, to be passed through as the fixture
+gives it: a clock that is not a safe integer (absent, `null`, a boolean, a
+string, a number with a fraction, or an integer outside ±(2^53 - 1))
+rejects `CLOCK_INVALID` before the token is judged, and one written with a
+zero fraction (`1780315501.0`) is that integer. Where present, `verifierState.requiredSuites` is
 the path's suite policy (§8.2) for a general-form token;
 `delegation.delegatorToken` carries the immediate delegator's token (a CGT,
 or a DA deeper in a chain) for the §5.2-§5.4 re-check — it is the delegator

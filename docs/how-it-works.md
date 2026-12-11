@@ -45,8 +45,12 @@ its form in `tokenForm` (`compact` or `general`) and, optionally, the number
 of times to present it in `presentations`; `expected` is not read. The
 result is `{ accepted, category, reason }`, with `category` `null` and
 `reason` empty on ACCEPT. The verifier reads no clock: pass the
-verification time as `verifierState.clockNumericDate`, since without an
-integer clock it does not judge expiry. `verifyFixture` presents the token
+verification time as `verifierState.clockNumericDate`, in whole seconds. A
+value that is not a safe integer (absent, `null`, a boolean, a string, a
+number with a fraction, or an integer outside ±(2^53 - 1)) is rejected with
+category `CLOCK_INVALID` before the token is read, and a number written with
+a zero fraction, such as `1780315501.0`, is read as that integer.
+`verifyFixture` presents the token
 `presentations` times (once when the field is absent or not an integer)
 against a new jti cache and returns the last result; an integer below 1
 throws a `RangeError` (`presentations must be at least 1`) instead of
