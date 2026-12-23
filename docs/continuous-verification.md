@@ -10,7 +10,7 @@ runs these gates on each push to `main` and on each pull request:
 1. Both reference verifiers run against `fixtures/` and must report
    `0 fail`: each exits non-zero when any fixture fails and 0 otherwise.
    They do not check how many fixtures there are; the
-   fixture count the README shows is checked by gate 6.
+   fixture count the README shows is checked by gate 7.
 2. Schema validation
    ([`scripts/schema_validation.py`](../scripts/schema_validation.py)): every
    fixture's decoded header/claims/container must match its DECLARED schema
@@ -28,7 +28,13 @@ runs these gates on each push to `main` and on each pull request:
    ([`scripts/parity/parity.py`](../scripts/parity/parity.py)) asserts the
    Node and Python verifiers agree per fixture on gate status, verdict, and
    reject category, and publishes `parity-report.json` as a CI artifact.
-6. `conformance.json` must match the fixture set, the Scope table in
+6. The judging contract
+   ([`scripts/judging/judging_contract.py`](../scripts/judging/judging_contract.py))
+   runs both verifiers on altered copies of two fixtures. A copy whose
+   `expected.verifyResult` is neither `ACCEPT` nor `REJECT` must be reported
+   as FAIL, whatever its token does; the fixtures around it must still be
+   judged; and the two verifiers must print the same report.
+7. `conformance.json` must match the fixture set, the Scope table in
    [`docs/scope.md`](scope.md) must have exactly one row for every fixture,
    the summary line of the README's sample run must be the one a passing run
    over `fixtures/` prints (`summary: N pass, 0 fail (N fixtures)`, N the
@@ -37,7 +43,7 @@ runs these gates on each push to `main` and on each pull request:
    link target, except the ones git and npm read by convention
    (`.gitignore`, `LICENSE`, `README.md`, `package.json`,
    `package-lock.json`).
-7. On every push to `main`, CI keyless-signs `MANIFEST.sha256` with Sigstore
+8. On every push to `main`, CI keyless-signs `MANIFEST.sha256` with Sigstore
    cosign (Rekor is the durable record) — see
    [`COSIGNERS.md`](../COSIGNERS.md) for how second parties cosign.
 
@@ -63,6 +69,6 @@ agreement with its CLI on every fixture and the CLI's start through a
 symbolic link (`scripts/test_node_verifier_module.py`, skipped without
 `node` on `PATH` or without `npm install`), and this page's account of how
 they run.
-Gate 6 checks the capture's summary line in CI as well; the README's run
+Gate 7 checks the capture's summary line in CI as well; the README's run
 commands, the capture's first entry and the spec-version pointer are
 checked only by these tests.

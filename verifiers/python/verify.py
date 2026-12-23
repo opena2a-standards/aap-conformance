@@ -66,7 +66,8 @@ Parsing rules (AAP-SPEC §9.2, and the atx-conformance duplicate-key lesson):
 
 Usage:  python3 verify.py <fixture.json | directory> [...]
 Exit code: 0 if every fixture's expected verdict (and reject category,
-when pinned) is met, else 1.
+when pinned) is met, else 1. A fixture whose expected.verifyResult is neither
+ACCEPT nor REJECT has no verdict to meet and is a FAIL.
 """
 
 from __future__ import annotations
@@ -1044,6 +1045,21 @@ def expand_paths(args: list[str]) -> list[Path]:
     return sorted(out)
 
 
+# The reason the CLI gives for a fixture without a verdict; verify.mjs prints the same.
+NO_VERDICT = "no verdict: expected.verifyResult is neither ACCEPT nor REJECT"
+
+
+def pinned_verdict(fixture: Any) -> str | None:
+    """The verdict a fixture pins in expected.verifyResult, "ACCEPT" or "REJECT"
+    (compared without case), or None when it carries neither."""
+    expected = fixture.get("expected") if isinstance(fixture, dict) else None
+    verdict = expected.get("verifyResult") if isinstance(expected, dict) else None
+    if not isinstance(verdict, str):
+        return None
+    upper = verdict.upper()
+    return upper if upper in ("ACCEPT", "REJECT") else None
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         sys.stderr.write("usage: verify.py <fixture.json|dir>...\n")
@@ -1066,14 +1082,23 @@ def main(argv: list[str]) -> int:
             total_fail += 1
             continue
 
+        # A fixture without a verdict pins nothing for a result to meet, so it
+        # fails whatever its token does.
+        verdict = pinned_verdict(fixture)
+        if verdict is None:
+            fixture_type = fixture.get("fixtureType") if isinstance(fixture, dict) else None
+            print(f"FAIL  {p}  [{'?' if fixture_type is None else fixture_type}]  ({NO_VERDICT})")
+            total_fail += 1
+            continue
+
         try:
             got = verify_fixture(fixture)
         except Exception as exc:
             print(f"FAIL  {p}  [{fixture.get('fixtureType', '?')}]  (verify error: {exc})")
             total_fail += 1
             continue
-        expected = fixture.get("expected", {})
-        want_accept = expected.get("verifyResult", "").upper() == "ACCEPT"
+        expected = fixture["expected"]
+        want_accept = verdict == "ACCEPT"
 
         ok = want_accept == got.accepted
         if ok and not want_accept and expected.get("rejectCategory"):
@@ -1088,7 +1113,7 @@ def main(argv: list[str]) -> int:
             total_fail += 1
 
         print(f"{status}  {p}  [{fixture.get('fixtureType', '?')}]")
-        print(f"       expected: {expected.get('verifyResult', '')}", end="")
+        print(f"       expected: {expected['verifyResult']}", end="")
         if expected.get("rejectCategory"):
             print(f" [{expected['rejectCategory']}]")
         else:

@@ -96,6 +96,9 @@ jobs:
       - name: Cross-implementation parity gate
         run: python3 scripts/parity/parity.py --json parity-report.json
 
+      - name: Judging contract (a fixture without a verdict is a FAIL)
+        run: python3 scripts/judging/judging_contract.py
+
       - name: Conformance profile is current
         run: python3 scripts/conformance_profile.py --check
 

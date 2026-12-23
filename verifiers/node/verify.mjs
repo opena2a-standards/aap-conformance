@@ -67,7 +67,8 @@
 //
 // Usage:  node verify.mjs <fixture.json | directory> [...]
 // Exit code: 0 if every fixture's expected verdict (and reject category,
-// when pinned) is met, else 1.
+// when pinned) is met, else 1. A fixture whose expected.verifyResult is neither
+// ACCEPT nor REJECT has no verdict to meet and is a FAIL.
 //
 // Module use: the CLI is a wrapper that runs when this file is the entry
 // point; importing the file from another script does not start it. The file
@@ -1105,6 +1106,18 @@ function expandPaths(args) {
   return [...out].sort();
 }
 
+// The reason the CLI gives for a fixture without a verdict; verify.py prints the same.
+const NO_VERDICT = "no verdict: expected.verifyResult is neither ACCEPT nor REJECT";
+
+/** The verdict a fixture pins in expected.verifyResult, "ACCEPT" or "REJECT"
+ *  (compared without case), or null when it carries neither. */
+function pinnedVerdict(fixture) {
+  const verdict = fixture?.expected?.verifyResult;
+  if (typeof verdict !== "string") return null;
+  const upper = verdict.toUpperCase();
+  return upper === "ACCEPT" || upper === "REJECT" ? upper : null;
+}
+
 function main(argv) {
   if (argv.length < 1) {
     process.stderr.write("usage: verify.mjs <fixture.json|dir>...\n");
@@ -1134,6 +1147,15 @@ function main(argv) {
       continue;
     }
 
+    // A fixture without a verdict pins nothing for a result to meet, so it
+    // fails whatever its token does.
+    const verdict = pinnedVerdict(fixture);
+    if (verdict === null) {
+      console.log(`FAIL  ${p}  [${fixture?.fixtureType ?? "?"}]  (${NO_VERDICT})`);
+      totalFail++;
+      continue;
+    }
+
     let got;
     try {
       got = verifyFixture(fixture);
@@ -1142,8 +1164,8 @@ function main(argv) {
       totalFail++;
       continue;
     }
-    const expected = fixture.expected ?? {};
-    const wantAccept = (expected.verifyResult ?? "").toUpperCase() === "ACCEPT";
+    const expected = fixture.expected;
+    const wantAccept = verdict === "ACCEPT";
 
     let ok = wantAccept === got.accepted;
     if (ok && !wantAccept && expected.rejectCategory) {
@@ -1159,7 +1181,7 @@ function main(argv) {
 
     const observed = got.accepted ? "ACCEPT" : `REJECT[${got.category}: ${got.reason}]`;
     console.log(`${status}  ${p}  [${fixture.fixtureType ?? "?"}]`);
-    process.stdout.write(`       expected: ${expected.verifyResult ?? ""}`);
+    process.stdout.write(`       expected: ${expected.verifyResult}`);
     if (expected.rejectCategory) process.stdout.write(` [${expected.rejectCategory}]`);
     process.stdout.write("\n");
     console.log(`       observed: ${observed}`);
