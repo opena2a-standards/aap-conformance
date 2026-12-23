@@ -60,12 +60,14 @@ What this suite verifies:
 | AAP §9.2 must-reject: duplicate protected-header member (last-wins/first-wins parser split; strict parse required) | `fixtures/cgt-compact-duplicate-header-member.json` |
 | RFC 7519 §4.1.4 must-reject: expired token (byte-identical to the valid CGT; only the pinned clock differs) | `fixtures/cgt-compact-expired.json` |
 | RFC 7519 §4.1.4 must-reject: expired token with the pinned clock written with a zero fraction (`1780315501.0`), which is read as that integer (token bytes identical to the expired fixture) | `fixtures/cgt-compact-expired-clock-zero-fraction.json` |
+| RFC 7519 §4.1.4 must-reject: expired token with `exp` written with a zero fraction in the signed claim set (`"exp":1780315500.0`), which is read as that integer: a NumericDate integer, so the token is judged expired, not refused `CLAIM_SCHEMA` (claim set, key and clock of the expired fixture) | `fixtures/cgt-compact-expired-exp-zero-fraction.json` |
 | Verifier clock must-reject: `clockNumericDate` with a fraction (`1780315501.5`); the clock is whole seconds within ±(2^53 - 1) and is checked before the token is parsed, so expiry is never left unjudged (token bytes identical to the expired fixture) | `fixtures/cgt-compact-clock-fraction.json` |
 | Verifier clock must-reject: no `clockNumericDate` (the token is refused, not accepted with expiry unjudged) | `fixtures/cgt-compact-clock-absent.json` |
 | Verifier clock must-reject: `clockNumericDate` 2^53 (`9007199254740992`), past the safe-integer range, where a JSON number no longer names the same integer in every implementation | `fixtures/cgt-compact-clock-unsafe-integer.json` |
 | AAP §4.2 must-reject: missing REQUIRED claim (`trust_class`) | `fixtures/cgt-compact-missing-trust-class.json` |
 | AAP §8.1 must-reject: malformed `jti` (uppercase hex) | `fixtures/cgt-compact-jti-uppercase.json` |
 | AAP §8.1 must-reject: replayed `jti` (the valid CGT presented twice to the same verifier; the first presentation is accepted, the second rejects) | `fixtures/cgt-compact-replayed.json` |
+| AAP §8.1 must-reject: replayed `jti` with the presentation count written with a zero fraction (`presentations: 2.0`), which is read as that integer, so the token is presented twice (token bytes identical to the replayed fixture) | `fixtures/cgt-compact-replayed-presentations-zero-fraction.json` |
 | AAP §4.2 must-reject: scope-shaped `trust_class` (regression fixture for the reference-broker bug fixed in secretless-ai#92) | `fixtures/cgt-compact-trust-class-scope-shaped.json` |
 | AAP §6.1 must-reject: BAC validity window `exp - iat` > 60 seconds | `fixtures/bac-compact-ttl-exceeded.json` |
 | AAP §6.4 must-reject: `bac_level` 3 without `drift_score` (cumulative levels) | `fixtures/bac-compact-l3-missing-drift-score.json` |

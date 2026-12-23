@@ -49,7 +49,9 @@ verification time as `verifierState.clockNumericDate`, in whole seconds. A
 value that is not a safe integer (absent, `null`, a boolean, a string, a
 number with a fraction, or an integer outside ±(2^53 - 1)) is rejected with
 category `CLOCK_INVALID` before the token is read, and a number written with
-a zero fraction, such as `1780315501.0`, is read as that integer.
+a zero fraction, such as `1780315501.0`, is read as that integer; so is
+one in the claim set (`"exp":1780315500.0`) or in `presentations` (`2.0`),
+in both verifiers.
 `verifyFixture` presents the token
 `presentations` times (once when the field is absent or not an integer)
 against a new jti cache and returns the last result; an integer below 1

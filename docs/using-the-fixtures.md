@@ -15,7 +15,11 @@ verification time in whole seconds, to be passed through as the fixture
 gives it: a clock that is not a safe integer (absent, `null`, a boolean, a
 string, a number with a fraction, or an integer outside ±(2^53 - 1))
 rejects `CLOCK_INVALID` before the token is judged, and one written with a
-zero fraction (`1780315501.0`) is that integer. Where present, `verifierState.requiredSuites` is
+zero fraction (`1780315501.0`) is that integer. The same reading holds
+for the integers in a claim set and for `presentations`, the number of
+times a fixture presents its token to one verifier: `"exp":1780315500.0`
+is the NumericDate integer `1780315500`, not a claim-schema defect, and
+`presentations: 2.0` presents the token twice. Where present, `verifierState.requiredSuites` is
 the path's suite policy (§8.2) for a general-form token;
 `delegation.delegatorToken` carries the immediate delegator's token (a CGT,
 or a DA deeper in a chain) for the §5.2-§5.4 re-check — it is the delegator

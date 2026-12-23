@@ -29,6 +29,14 @@ zero fraction (1780315501.0) is read as that integer: json.loads gives a
 float, which is accepted when is_integer() is true and it is inside the
 range, and JSON.parse cannot tell it from 1780315501. The range is shared
 because past it Python and JavaScript read the same JSON number differently.
+The same reading holds for the other integers a fixture gives: a number
+written with a zero fraction or an exponent that names a whole number
+(1780315500.0, 2.0, 1.7803155e9) is that integer, as JSON.parse reads it, in
+the claim set (the NumericDate claims iat and exp and every other integer
+claim) and in `presentations`. json.loads gives a float for such a number, so
+the claim set is parsed with parse_float=_json_number and `presentations` is
+read with _whole_number; without them exp 1780315500.0 would reject
+CLAIM_SCHEMA here and be accepted by the Node verifier.
 HYBRID_INCOMPLETE sits after BAD_SIGNATURE: the family gate (AAP-SPEC §9.4:
 every declared entry verifies; a general-form token declaring any ML-DSA-65
 entry MUST carry ≥1 Ed25519 AND ≥1 ML-DSA-65 entry; a suite the verifier's
@@ -62,7 +70,9 @@ Parsing rules (AAP-SPEC §9.2, and the atx-conformance duplicate-key lesson):
     are MALFORMED_HEADER (v1 headers are closed; duplicates are the
     last-wins/first-wins smuggling split of RFC 8259 §4)
   - the claim set parses with standard last-wins JSON semantics, which
-    RFC 7519 §4 permits; json.loads and JSON.parse agree natively
+    RFC 7519 §4 permits; json.loads and JSON.parse agree natively, but for a
+    number written with a fraction or an exponent that names a whole number,
+    which parse_claim_set reads as the integer JSON.parse gives
 
 Usage:  python3 verify.py <fixture.json | directory> [...]
 Exit code: 0 if every fixture's expected verdict (and reject category,
@@ -175,6 +185,42 @@ def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def parse_strict_json(text: str) -> Any:
     """JSON parse that rejects duplicate object members at any depth."""
     return json.loads(text, object_pairs_hook=_strict_pairs)
+
+
+def _json_number(text: str) -> int | float:
+    """A JSON number written with a fraction or an exponent, read as JSON.parse reads it.
+
+    json.loads calls this (parse_float) for 1780315500.0 or 1.7803155e9 and
+    would give a float, which is not an integer to isinstance. JSON.parse
+    cannot tell such a number from 1780315500, so it is returned as that
+    integer here; a number with a fraction that is not zero, or one too large
+    for a float, stays a float.
+    """
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def parse_claim_set(text: str) -> Any:
+    """Parse a claim set: last-wins JSON, with whole numbers read as integers."""
+    return json.loads(text, parse_float=_json_number)
+
+
+def _whole_number(value: Any) -> int | None:
+    """`value` as an integer, or None when it is not a whole number.
+
+    For a value the caller hands over already parsed (the verifier clock,
+    `presentations`): an int is itself, a float whose is_integer() is true is
+    that integer (json.loads gives 2.0 for a number written 2.0, which
+    JSON.parse reads as 2), and a boolean, a float with a fraction, an
+    infinity or a NaN is not a whole number.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, int):
+        return value
+    return None
 
 
 def _is_plain_object(v: Any) -> bool:
@@ -861,7 +907,8 @@ def verify_compact_structure(token: Any, keys: dict[str, KeyEntry]) -> dict:
 
     try:
         # Standard last-wins JSON semantics for the claim set (RFC 7519 §4).
-        claims = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)).decode("utf-8"))
+        # A whole number written with a fraction or an exponent is that integer.
+        claims = parse_claim_set(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)).decode("utf-8"))
     except Exception as exc:
         _reject("MALFORMED_PAYLOAD", f"claim set is not valid JSON: {exc}")
     if not _is_plain_object(claims):
@@ -924,7 +971,7 @@ def verify_general_structure(
                 f"cannot degrade it to single-family acceptance (AAP-SPEC §8.2, §9.4)",
             )
     try:
-        claims = json.loads(
+        claims = parse_claim_set(
             base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode("utf-8")
         )
     except Exception as exc:
@@ -953,12 +1000,9 @@ def _clock_seconds(value: Any) -> int | None:
     ±(2^53 - 1): json.loads gives a float for a number written with a zero
     fraction, such as 1780315501.0, which JSON.parse reads as 1780315501.
     """
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    if isinstance(value, int) and -MAX_SAFE_INTEGER <= value <= MAX_SAFE_INTEGER:
-        return int(value)
+    seconds = _whole_number(value)
+    if seconds is not None and -MAX_SAFE_INTEGER <= seconds <= MAX_SAFE_INTEGER:
+        return seconds
     return None
 
 
@@ -966,10 +1010,12 @@ def verify_fixture(fixture: dict) -> Result:
     # §8.1 replay prevention: one jti cache per verifier lifetime. A fixture may
     # present its token `presentations` times (default 1); the expected verdict
     # pins the final presentation. An integer below 1 asks for no presentation,
-    # which leaves no result to return, so it is raised.
+    # which leaves no result to return, so it is raised. A number written with
+    # a zero fraction (2.0) is that integer, as Number.isInteger reads it in
+    # the Node verifier; anything that is not a whole number keeps the default.
     jti_cache: dict[str, int] = {}
-    presentations = fixture.get("presentations")
-    if not _is_int(presentations):
+    presentations = _whole_number(fixture.get("presentations"))
+    if presentations is None:
         presentations = 1
     if presentations < 1:
         raise ValueError("presentations must be at least 1")
