@@ -27,3 +27,17 @@ and `presentation.proof` carries the presenter's signed-challenge proof
 rejects `CNF_MISMATCH` when the proof is absent or does not bind. A
 conforming verifier matches the expected verdict on every fixture in `fixtures/` — and
 rejects for the pinned reason, not just any reason.
+
+A CGT or DA `trust_class` is an ATX capability in one of two forms, and a
+conforming verifier accepts both: the AIP §4.1 capability grammar, a
+namespace optionally prefixed with the defining organization's domain, then
+a colon and an action (`acme.com/orders:read`), and the legacy
+`namespace:action` form (`orders:read`). Any other value, including either
+form followed by a line break, rejects `CLAIM_SCHEMA`.
+
+`schemaValid` and `headerSchemaValid` are for this repository's schema
+check, not for your verifier: they declare whether the decoded claims and
+protected header validate against the vendored AAP schemas. A fixture that
+carries `claimSchemaRef` names the agent-authorization-protocol commit whose
+claim schema its `schemaValid` refers to; the others refer to the pinned
+set.

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://aap.opena2a.org/schemas/fixture-v1.json",
+  "name": "aap-v1/cgt-general-domain-trust-class-valid",
+  "description": "The spec repo's current multi-signature CGT example (examples/tokens/cgt-v1.general.json at claimSchemaRef): the claim set of cgt-general-valid with trust_class acme.com/orders:read, as JWS General JSON Serialization with two Ed25519 entries (broker-key-1, broker-key-2). Both declared entries verify. Verifier MUST ACCEPT.",
+  "fixtureType": "cgt",
+  "tokenForm": "general",
+  "spec": [
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§4.2 Token Structure (trust_class)"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§9.4 Multi-Signature Form"
+    },
+    {
+      "id": "RFC 7515",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+      "section": "JSON Web Signature"
+    },
+    {
+      "id": "RFC 8032",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+      "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+    }
+  ],
+  "verifierState": {
+    "clockNumericDate": 1780315230,
+    "keys": [
+      {
+        "kid": "broker-key-1",
+        "publicJwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+          "kid": "broker-key-1",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      },
+      {
+        "kid": "broker-key-2",
+        "publicJwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+          "kid": "broker-key-2",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "verifyResult": "ACCEPT"
+  },
+  "claimSchemaRef": "06ec4944eb19e6a36bee20e6ad3ac82e4220e6ff",
+  "schemaValid": true,
+  "tokenGeneral": {
+    "payload": "eyJpc3MiOiJodHRwczovL2Jyb2tlci5hY21lLmV4YW1wbGUiLCJzdWIiOiJkaWQ6b3BlbmEyYTphZ2VudDphY21lL29yZGVycy1yZWFkZXIiLCJhdWQiOiJodHRwczovL2FwaS5vcmRlcnMuaW50ZXJuYWwiLCJzY29wZSI6Im9yZGVycy5yZWFkIiwidHJ1c3RfY2xhc3MiOiJhY21lLmNvbS9vcmRlcnM6cmVhZCIsImlzc3Vlcl9jaGFpbiI6WyJkaWQ6b3BlbmEyYTphdXRob3JpdHk6b3BlbmEyYS5vcmciXSwidHJ1c3RfbGV2ZWwiOjQsImlhdCI6MTc4MDMxNTIwMCwiZXhwIjoxNzgwMzE1NTAwLCJqdGkiOiI5ZjhlN2Q2YzViNGEzOTI4MTcwNmY1ZTRkM2MyYjFhMCJ9",
+    "signatures": [
+      {
+        "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJyb2tlci1rZXktMSJ9",
+        "signature": "XnVv7UHh0_Gsm8Pkdoa5uVK4CUBmxz_IiNZLPemL9EWKrvYmD6sijAecqGJo3ZmKBFt7HiEbZ-da5d52HItYDQ"
+      },
+      {
+        "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJyb2tlci1rZXktMiJ9",
+        "signature": "h2enoxbILW8o_ElKOwVmxpjZQ1kI5a7RvO5mmRzh7jq4yKCs-11Ozs_AIrf7xrUzjd2WavhOvt3RJRwAfzy6BQ"
+      }
+    ]
+  }
+}

@@ -13,7 +13,14 @@ DECLARES its expected schema validity and this script asserts the observation
 matches:
 
   - `schemaValid`:       decoded claim set vs the claim schema for its
-                         fixtureType (ait/cgt/da/bac-claims-v1)
+                         fixtureType (ait/cgt/da/bac-claims-v1). A fixture
+                         that names a spec commit in `claimSchemaRef` is
+                         checked against the claim schema vendored for that
+                         commit (schemas/vendor/agent-authorization-protocol-
+                         <first 12 digits>/) instead of the pinned set: the
+                         fixtures whose trust_class is written in the
+                         capability grammar the spec repo's CGT and DA claim
+                         schemas adopted after the pinned ref
   - `headerSchemaValid`: decoded compact protected header vs
                          jose-header-v1 (compact fixtures only; general-form
                          per-signature headers are a different, smaller shape
@@ -51,8 +58,8 @@ CLAIM_SCHEMAS = {
 }
 
 
-def load_validator(filename: str) -> Draft202012Validator:
-    schema = json.loads((VENDOR / filename).read_text(encoding="utf-8"))
+def load_validator(filename: str, vendor: pathlib.Path = VENDOR) -> Draft202012Validator:
+    schema = json.loads((vendor / filename).read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
 
@@ -93,7 +100,20 @@ def main() -> int:
             check(path, "jose-header", header_validator, header, fx["headerSchemaValid"])
             claims = b64url_json(fx["token"].split(".")[1])
 
-        check(path, f"{fixture_type}-claims", claim_validators[fixture_type], claims, fx["schemaValid"])
+        claim_validator = claim_validators[fixture_type]
+        what = f"{fixture_type}-claims"
+        ref = fx.get("claimSchemaRef")
+        if ref is not None:
+            # The claim schema of another agent-authorization-protocol commit,
+            # vendored beside the pinned set under the commit's first 12 digits.
+            vendor = VENDOR.with_name(f"{VENDOR.name}-{ref[:12]}") if isinstance(ref, str) and len(ref) == 40 else None
+            if vendor is None or not (vendor / CLAIM_SCHEMAS[fixture_type]).is_file():
+                print(f"FAIL  {path.name} ({what}: no claim schema vendored for claimSchemaRef {ref!r})")
+                failures += 1
+                continue
+            claim_validator = load_validator(CLAIM_SCHEMAS[fixture_type], vendor)
+            what += f" at {ref[:12]}"
+        check(path, what, claim_validator, claims, fx["schemaValid"])
 
     print(f"\nsummary: {failures} mismatches ({len(fixtures)} fixtures)")
     return 1 if failures else 0

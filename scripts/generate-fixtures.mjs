@@ -152,6 +152,8 @@ const JTI = {
   daDepthTwo: "4d5e6f70819203142536475869708192",
   daExceedsRemaining: "5e6f7081920314253647586970819203",
   cgtPeerCap: "6f708192031425364758697081920314",
+  trustClassLineBreak: "708192031425364758697081920314a5",
+  trustClassBarePrefix: "8192031425364758697081920314a5b6",
 };
 
 // AAP-SPEC §4.4.1: entry `type` values are URIs under the family prefix.
@@ -515,6 +517,32 @@ const DA_TERMINAL_TOKEN = mintCompact(
   compactHeader("broker-key-1"),
   daClaims({ max_depth: 0, jti: JTI.daTerminal }),
 );
+
+// The seven spec-repo tokens whose trust_class the spec repo rewrote in the
+// domain-prefixed form of the AIP §4.1 capability grammar after the pinned
+// ref (acme.com/orders:read; every other member, and so every jti, is
+// unchanged). Byte-identical to examples/tokens/ at CURRENT_SPEC_REF. The CI
+// drift gate reads one spec ref, the pinned one, so these seven are not
+// byte-compared there until the pin moves.
+const CURRENT_SPEC_REF = "06ec4944eb19e6a36bee20e6ad3ac82e4220e6ff";
+const DOMAIN_TRUST_CLASS = { trust_class: "acme.com/orders:read" };
+const CGT_DOMAIN_TOKEN = mintCompact("broker-key-1", compactHeader("broker-key-1"), cgtClaims(DOMAIN_TRUST_CLASS));
+const DA_DOMAIN_TOKEN = mintCompact("broker-key-1", compactHeader("broker-key-1"), daClaims(DOMAIN_TRUST_CLASS));
+const CGT_DOMAIN_GENERAL = mintGeneral(
+  [{ kid: "broker-key-1" }, { kid: "broker-key-2" }],
+  cgtClaims(DOMAIN_TRUST_CLASS),
+);
+const CGT_DOMAIN_MLDSA65_TOKEN = mintCompact(
+  "broker-pqc-1",
+  compactHeader("broker-pqc-1", "ML-DSA-65"),
+  cgtClaims({ ...DOMAIN_TRUST_CLASS, jti: JTI.cgtPq }),
+);
+const CGT_DOMAIN_HYBRID = mintGeneral(
+  [{ kid: "broker-key-1" }, { kid: "broker-pqc-1" }],
+  cgtClaims(DOMAIN_TRUST_CLASS),
+);
+const CGT_DOMAIN_FGC_TOKEN = mintCompact("broker-key-1", compactHeader("broker-key-1"), cgtFgcClaims(DOMAIN_TRUST_CLASS));
+const DA_DOMAIN_FGC_TOKEN = mintCompact("broker-key-1", compactHeader("broker-key-1"), daFgcClaims(DOMAIN_TRUST_CLASS));
 
 const fixtures = [];
 function fixture(name, doc) {
@@ -1315,6 +1343,153 @@ fixture("cgt-hybrid-missing-mldsa65", {
   tokenGeneral: { payload: CGT_HYBRID.payload, signatures: [CGT_HYBRID.signatures[0]] },
 });
 
+// -------- trust_class in the AIP §4.1 capability grammar ------------------------
+// The spec repo's CGT and DA claim schemas admit a domain-prefixed trust_class
+// beside the legacy namespace:action form, and its examples carry one. The
+// fixtures above keep the legacy examples of the pinned ref; the ones below
+// are the same examples as the spec repo publishes them at CURRENT_SPEC_REF,
+// each its own fixture, so a legacy and a current example are never judged in
+// one entry. Their claims are validated against the CGT and DA claim schemas
+// of that ref (claimSchemaRef), vendored beside the pinned set.
+
+const TRUST_CLASS_SECTION = "§4.2 Token Structure (trust_class)";
+
+fixture("cgt-compact-domain-trust-class-valid", {
+  description:
+    "The spec repo's current CGT example (examples/tokens/cgt-v1.jwt at claimSchemaRef): the §4.2 claim set of cgt-compact-valid with trust_class acme.com/orders:read, an ATX capability whose namespace is prefixed with the defining organization's domain (the AIP §4.1 capability grammar the CGT claim schema admits beside the legacy orders:read form). Signed by broker-key-1. Verifier MUST ACCEPT.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§9.3 Compact Serialization"), RFC7515, RFC8032],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_DOMAIN_TOKEN,
+});
+
+fixture("da-compact-domain-trust-class-valid", {
+  description:
+    "The spec repo's current DA example (examples/tokens/da-v1.jwt at claimSchemaRef): the §5.3 claim set of da-compact-valid with trust_class acme.com/orders:read. The delegation context carries the current CGT example as the delegator token, whose trust_class is the same domain-prefixed capability, so the DA trust_class equals its delegator's. Verifier MUST ACCEPT.",
+  fixtureType: "da",
+  tokenForm: "compact",
+  spec: [ref("§5.3 Assertion Form"), ref(TRUST_CLASS_SECTION), RFC7515, RFC8032],
+  verifierState: state(["broker-key-1"]),
+  delegation: { delegatorToken: CGT_DOMAIN_TOKEN },
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: DA_DOMAIN_TOKEN,
+});
+
+fixture("cgt-general-domain-trust-class-valid", {
+  description:
+    "The spec repo's current multi-signature CGT example (examples/tokens/cgt-v1.general.json at claimSchemaRef): the claim set of cgt-general-valid with trust_class acme.com/orders:read, as JWS General JSON Serialization with two Ed25519 entries (broker-key-1, broker-key-2). Both declared entries verify. Verifier MUST ACCEPT.",
+  fixtureType: "cgt",
+  tokenForm: "general",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§9.4 Multi-Signature Form"), RFC7515, RFC8032],
+  verifierState: state(["broker-key-1", "broker-key-2"]),
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  tokenGeneral: CGT_DOMAIN_GENERAL,
+});
+
+fixture("cgt-mldsa65-compact-domain-trust-class-valid", {
+  description:
+    "The spec repo's current PQ-interop CGT example (examples/tokens/cgt-v1.mldsa65.jwt at claimSchemaRef): the claim set of cgt-mldsa65-compact-valid with trust_class acme.com/orders:read, a compact ML-DSA-65 JWT signed by broker-pqc-1. Verifier MUST ACCEPT.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§9.3 Compact Serialization (PQ-interop lane)"), ref("§9.5 Suite Registry (v1)"), RFC7515, RFC9964],
+  verifierState: state(["broker-pqc-1"]),
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_DOMAIN_MLDSA65_TOKEN,
+});
+
+fixture("cgt-hybrid-general-domain-trust-class-valid", {
+  description:
+    "The spec repo's current hybrid CGT example (examples/tokens/cgt-v1.hybrid.general.json at claimSchemaRef): the claim set of cgt-hybrid-general-valid with trust_class acme.com/orders:read, with one Ed25519 entry (broker-key-1) and one ML-DSA-65 entry (broker-pqc-1) over the same payload. Both declared entries verify and both suite families the path policy requires are present. Verifier MUST ACCEPT.",
+  fixtureType: "cgt",
+  tokenForm: "general",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§9.4 Multi-Signature Form (hybrid profile)"), ref("§8.2 Cryptographic Agility"), RFC7515, RFC8032, RFC9964],
+  verifierState: { ...state(["broker-key-1", "broker-pqc-1"]), requiredSuites: ["EdDSA", "ML-DSA-65"] },
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  tokenGeneral: CGT_DOMAIN_HYBRID,
+});
+
+fixture("cgt-compact-fgc-domain-trust-class-valid", {
+  description:
+    "The spec repo's current §4.7 CGT example (examples/tokens/cgt-v1.fgc.jwt at claimSchemaRef): the claim set of cgt-compact-fgc-valid (authorization_details, aap_crit, cnf bound by thumbprint to agent-key-1) with trust_class acme.com/orders:read. The presentation carries the presenter's signed-challenge proof. Verifier MUST ACCEPT.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§4.7 Example with authorization details"), ref("§4.6 Proof of possession"), BROKER_PROFILE_6_8, RFC9396, RFC7800, RFC7638],
+  verifierState: state(["broker-key-1"]),
+  presentation: presenterProof("agent-key-1", JTI.cgtFgc),
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_DOMAIN_FGC_TOKEN,
+});
+
+fixture("da-compact-fgc-domain-trust-class-valid", {
+  description:
+    "The spec repo's current §5.5 DA example (examples/tokens/da-v1.fgc.jwt at claimSchemaRef): the claim set of da-compact-fgc-valid with trust_class acme.com/orders:read, attenuated from the current §4.7 grant, which the delegation context carries as the delegator token with the same domain-prefixed trust_class. Verifier MUST ACCEPT.",
+  fixtureType: "da",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION), ref("§5.5 Example of an attenuated delegation"), ref("§5.4 Attenuation"), ref("§4.6 Proof of possession"), BROKER_PROFILE_6_8, RFC9396, RFC7800],
+  verifierState: state(["broker-key-1"]),
+  delegation: { delegatorToken: CGT_DOMAIN_FGC_TOKEN },
+  presentation: presenterProof("agent-key-2", JTI.daFgc),
+  expected: { verifyResult: "ACCEPT" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: DA_DOMAIN_FGC_TOKEN,
+});
+
+fixture("cgt-compact-trust-class-line-break", {
+  description:
+    "A CGT whose trust_class is orders:read followed by a line break (U+000A). Neither form of the trust_class grammar admits a line break, and the CGT claim schema at claimSchemaRef rejects one with a `not` keyword: a pattern ending in `$` alone admits the value in an engine where `$` also matches before a final line break. Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION)],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "CLAIM_SCHEMA", reasonContains: "trust_class" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: false,
+  headerSchemaValid: true,
+  token: mintCompact(
+    "broker-key-1",
+    compactHeader("broker-key-1"),
+    cgtClaims({ trust_class: "orders:read\n", jti: JTI.trustClassLineBreak }),
+  ),
+});
+
+fixture("cgt-compact-trust-class-prefix-not-a-domain", {
+  description:
+    "A CGT whose trust_class is acme/orders:read: the namespace prefix has no dot, so it is not a domain, and the value matches neither the AIP §4.1 capability grammar (an optional domain prefix, then namespace:action) nor the legacy namespace:action form, which has no slash. Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref(TRUST_CLASS_SECTION)],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "CLAIM_SCHEMA", reasonContains: "trust_class" },
+  claimSchemaRef: CURRENT_SPEC_REF,
+  schemaValid: false,
+  headerSchemaValid: true,
+  token: mintCompact(
+    "broker-key-1",
+    compactHeader("broker-key-1"),
+    cgtClaims({ trust_class: "acme/orders:read", jti: JTI.trustClassBarePrefix }),
+  ),
+});
+
 // --- write ----------------------------------------------------------------------
 
 mkdirSync(FIXTURES, { recursive: true });
@@ -1324,7 +1499,10 @@ for (const [name, doc] of fixtures) {
   console.log(`wrote fixtures/${name}.json`);
 }
 
-// MANIFEST.sha256 over the byte-pinned inputs: fixtures + the vendored test keys.
+// MANIFEST.sha256 over the byte-pinned inputs: fixtures, the vendored test
+// keys, and the claim schemas vendored at CURRENT_SPEC_REF (the CI drift gate
+// byte-compares only the set vendored at the pinned ref, so the manifest is
+// what holds these two files to the bytes copied from the spec repo).
 const manifestEntries = [];
 for (const f of readdirSync(FIXTURES).sort()) {
   if (!f.endsWith(".json")) continue;
@@ -1335,5 +1513,10 @@ const keysDigest = createHash("sha256")
   .update(readFileSync(join(ROOT, "vectors", "test-keys.json")))
   .digest("hex");
 manifestEntries.push(`${keysDigest}  vectors/test-keys.json`);
+const CURRENT_SCHEMAS = `schemas/vendor/agent-authorization-protocol-${CURRENT_SPEC_REF.slice(0, 12)}`;
+for (const f of ["cgt-claims-v1.schema.json", "da-claims-v1.schema.json"]) {
+  const digest = createHash("sha256").update(readFileSync(join(ROOT, CURRENT_SCHEMAS, f))).digest("hex");
+  manifestEntries.push(`${digest}  ${CURRENT_SCHEMAS}/${f}`);
+}
 writeFileSync(join(ROOT, "MANIFEST.sha256"), manifestEntries.join("\n") + "\n");
 console.log(`wrote MANIFEST.sha256 (${manifestEntries.length} entries)`);

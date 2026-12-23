@@ -17,13 +17,20 @@ runs these gates on each push to `main` and on each pull request:
    validity against the AAP-SPEC schemas, vendored under
    `schemas/vendor/agent-authorization-protocol/` (some REJECT fixtures are
    claim-schema defects by design, so validity is declared per fixture, both
-   directions gated).
+   directions gated). A fixture that names a spec commit in `claimSchemaRef`
+   is validated against the CGT or DA claim schema vendored for that commit,
+   under `schemas/vendor/agent-authorization-protocol-06ec4944eb19/`.
 3. Spec drift gate: the vendored schemas, the reused ACCEPT token bytes, and
    `vectors/test-keys.json` are byte-compared against a pinned
    agent-authorization-protocol ref
-   ([`scripts/spec_pin_check.py`](../scripts/spec_pin_check.py)).
+   ([`scripts/spec_pin_check.py`](../scripts/spec_pin_check.py)). The
+   fixtures that carry `claimSchemaRef` and the two schemas vendored for that
+   commit come from a later spec commit than the pinned ref and are not part
+   of this comparison; gate 4 holds them to their committed bytes.
 4. The fixture generator re-runs and the committed fixture bytes plus
-   `MANIFEST.sha256` must reproduce exactly (byte-pin).
+   `MANIFEST.sha256` must reproduce exactly (byte-pin). Every file the
+   manifest lists (the fixtures, the test keys and the two claim schemas
+   vendored for the `claimSchemaRef` commit) must have the digest it records.
 5. The cross-implementation parity gate
    ([`scripts/parity/parity.py`](../scripts/parity/parity.py)) asserts the
    Node and Python verifiers agree per fixture on gate status, verdict, and

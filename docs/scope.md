@@ -23,6 +23,23 @@ single-defect variants minted by
 same construction: fixed clock, fixed jti values, published seeds —
 deterministic and reproducible byte-for-byte.
 
+The spec repo has since rewritten the `trust_class` of its CGT and DA
+examples in the domain-prefixed form of the AIP §4.1 capability grammar
+(`acme.com/orders:read`), and its CGT and DA claim schemas admit that form
+beside the legacy `namespace:action` form (`orders:read`). Both verifiers
+accept both forms. The pinned ref still carries the legacy examples, so the
+fixtures hold each example twice, as separate fixtures judged separately:
+the legacy token under its original name (`cgt-compact-valid`), and the
+current token under a `-domain-trust-class-valid` name. The seven current
+tokens are the bytes of the spec repo's `examples/tokens/` at the commit
+each of these fixtures names in `claimSchemaRef`, and their claims are
+validated against the CGT and DA claim schemas of that commit, vendored
+under `schemas/vendor/agent-authorization-protocol-06ec4944eb19/` and held
+to their bytes by `MANIFEST.sha256`. The CI drift gate compares one spec
+ref, the pinned one; until that pin moves to a commit with the current
+examples, the current tokens and these two schemas are not byte-compared
+against the spec repo in CI.
+
 ## Scope
 
 What this suite verifies:
@@ -77,6 +94,15 @@ What this suite verifies:
 | AAP §5.3 must-reject: DA `trust_class` differs from its delegator's (equal to or a subset of the delegator's) | `fixtures/da-compact-trust-class-widened.json` |
 | AAP §5.3 must-reject: DA under a depth-2 delegator DA claims `max_depth` 2 (remaining depth below the delegator is 1) | `fixtures/da-compact-depth-exceeds-remaining.json` |
 | AAP §5.3/§5.4 must-reject: DA `max_depth` 1 above the delegator's `peer_agent` `subDelegationDepth` 0 for that delegatee (token bytes identical to the valid DA) | `fixtures/da-compact-depth-exceeds-peer-cap.json` |
+| AAP §4.2 CGT whose `trust_class` is a domain-prefixed ATX capability (`acme.com/orders:read`, the AIP §4.1 capability grammar); the spec repo's current `cgt-v1.jwt` | `fixtures/cgt-compact-domain-trust-class-valid.json` |
+| AAP §5.3 DA whose `trust_class` is the domain-prefixed capability of its delegator; the spec repo's current `da-v1.jwt` | `fixtures/da-compact-domain-trust-class-valid.json` |
+| AAP §9.4 multi-signature CGT with a domain-prefixed `trust_class`; the spec repo's current `cgt-v1.general.json` | `fixtures/cgt-general-domain-trust-class-valid.json` |
+| AAP §9.3/§9.5 ML-DSA-65 compact CGT with a domain-prefixed `trust_class`; the spec repo's current `cgt-v1.mldsa65.jwt` | `fixtures/cgt-mldsa65-compact-domain-trust-class-valid.json` |
+| AAP §9.4/§8.2 hybrid CGT with a domain-prefixed `trust_class`; the spec repo's current `cgt-v1.hybrid.general.json` | `fixtures/cgt-hybrid-general-domain-trust-class-valid.json` |
+| AAP §4.7 CGT with `authorization_details`, `aap_crit` and `cnf`, and a domain-prefixed `trust_class`; the spec repo's current `cgt-v1.fgc.jwt` | `fixtures/cgt-compact-fgc-domain-trust-class-valid.json` |
+| AAP §5.5 attenuated DA with the domain-prefixed `trust_class` of its delegator grant; the spec repo's current `da-v1.fgc.jwt` | `fixtures/da-compact-fgc-domain-trust-class-valid.json` |
+| AAP §4.2 must-reject: `trust_class` followed by a line break (neither form of the grammar admits one) | `fixtures/cgt-compact-trust-class-line-break.json` |
+| AAP §4.2 must-reject: `trust_class` whose namespace prefix is not a domain (`acme/orders:read`) | `fixtures/cgt-compact-trust-class-prefix-not-a-domain.json` |
 
 Each negative fixture is valid in every respect except the one defect it
 pins, so a verifier that skips that verification step (and only that step)
