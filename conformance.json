@@ -590,6 +590,27 @@
       "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs: one second past exp, written with a zero fraction (1780315501.0). A clock written with a zero fraction is read as that integer (JSON.parse cannot tell 1780315501.0 from 1780315501, and Python's json.loads gives a float whose is_integer() is true), so the clock is valid and expiry is the sole defect. Verifier MUST REJECT with EXPIRED."
     },
     {
+      "fixture": "fixtures/cgt-compact-expired-exp-zero-fraction.json",
+      "name": "aap-v1/cgt-compact-expired-exp-zero-fraction",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "The claim set, key, and pinned clock of cgt-compact-expired (clock one second past exp), with one difference in the signed claim-set bytes: exp is written with a zero fraction (\"exp\":1780315500.0). A number written with a zero fraction is the integer it names (JSON.parse cannot tell 1780315500.0 from 1780315500, and a JSON Schema integer admits it), so exp is a NumericDate integer, the claim set is schema-valid, and expiry is the sole defect. A verifier that reads the number as a non-integer rejects with CLAIM_SCHEMA instead. Verifier MUST REJECT with EXPIRED."
+    },
+    {
       "fixture": "fixtures/cgt-compact-expired.json",
       "name": "aap-v1/cgt-compact-expired",
       "fixtureType": "cgt",
@@ -738,6 +759,27 @@
       ],
       "expected": "REJECT[CLAIM_SCHEMA]",
       "description": "A CGT missing the REQUIRED trust_class claim (§4.2). Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-replayed-presentations-zero-fraction.json",
+      "name": "aap-v1/cgt-compact-replayed-presentations-zero-fraction",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§8.1 Replay Prevention"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure"
+        }
+      ],
+      "expected": "REJECT[REPLAYED_JTI]",
+      "description": "Byte-identical to cgt-compact-replayed (the spec repo's cgt-v1.jwt presented twice to the same verifier); only the presentation count differs: it is written with a zero fraction (presentations: 2.0). A number written with a zero fraction is the integer it names (JSON.parse cannot tell 2.0 from 2, and Python's json.loads gives a float whose is_integer() is true), so the token is presented twice: the first presentation is accepted and the expected verdict pins the second. A harness that reads 2.0 as not an integer presents the token once and wrongly ACCEPTs. Verifier MUST REJECT with REPLAYED_JTI."
     },
     {
       "fixture": "fixtures/cgt-compact-replayed.json",

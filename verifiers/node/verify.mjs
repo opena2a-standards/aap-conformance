@@ -30,6 +30,13 @@
 // accepts the float json.loads gives when is_integer() is true and it is
 // inside the range. The range is shared because past it JavaScript and Python
 // read the same JSON number differently.
+// The same reading holds for the other integers a fixture gives: a number
+// written with a zero fraction or an exponent that names a whole number
+// (1780315500.0, 2.0, 1.7803155e9) is that integer in the claim set (the
+// NumericDate claims iat and exp and every other integer claim) and in
+// `presentations`. Number.isInteger is true for it here; verify.py parses the
+// claim set with a parse_float that returns the integer and reads
+// `presentations` the same way.
 // HYBRID_INCOMPLETE sits after BAD_SIGNATURE: the family gate (AAP-SPEC §9.4:
 // every declared entry verifies; a general-form token declaring any ML-DSA-65
 // entry MUST carry ≥1 Ed25519 AND ≥1 ML-DSA-65 entry; a suite the verifier's
@@ -63,7 +70,9 @@
 //     are MALFORMED_HEADER (v1 headers are closed; duplicates are the
 //     last-wins/first-wins smuggling split of RFC 8259 §4)
 //   - the claim set parses with standard last-wins JSON semantics, which
-//     RFC 7519 §4 permits; JSON.parse and Python json.loads agree natively
+//     RFC 7519 §4 permits; JSON.parse and Python json.loads agree natively,
+//     but for a number written with a fraction or an exponent that names a
+//     whole number, which verify.py reads as the integer JSON.parse gives
 //
 // Usage:  node verify.mjs <fixture.json | directory> [...]
 // Exit code: 0 if every fixture's expected verdict (and reject category,

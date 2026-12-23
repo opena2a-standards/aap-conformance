@@ -9,8 +9,9 @@ program would, run its CLI, and check that:
   - verify_fixture raises a ValueError ("presentations must be at least 1")
     instead of returning when `presentations` is an integer below 1, on an
     accepting and on two rejecting fixtures;
-  - a `presentations` that is not an integer (a float, a string, None or a
-    boolean) keeps the default of 1, and 2 presents the token twice;
+  - a `presentations` that is not an integer (a number with a fraction, a
+    string, None or a boolean) keeps the default of 1, and 2 presents the
+    token twice;
   - the CLI reports a fixture whose `presentations` is an integer below 1 as
     one FAIL line with the error, counts it as a fail, judges the fixtures
     after it and exits 1;

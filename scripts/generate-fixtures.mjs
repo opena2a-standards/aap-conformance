@@ -164,10 +164,25 @@ const AUDIT_BOT_DID = "did:opena2a:agent:acme/audit-bot";
 // (a fixture constant with the same construction as ATX_REFERENCE).
 const REPORTING_BOT_ATX = "sha256:" + sha256hex("aap-conformance reporting-bot atx");
 
+// A JSON number written exactly as `text`. JSON.stringify writes a number in
+// its shortest form, so a clock of 1780315501.0 would be written 1780315501
+// and its fixture would test the integer clock again. JSON.stringify writes
+// rawNumber(text) as a tagged string, and compactJson (a claim set) and the write step at the
+// end (a fixture file) replace that string with `text`, unquoted.
+const JSON_NUMBER = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+const RAW_NUMBER_TAG = "aap-conformance:raw-number:";
+const RAW_NUMBER_STRING = new RegExp(`"${RAW_NUMBER_TAG}(${JSON_NUMBER})"`, "g");
+function rawNumber(text) {
+  if (!new RegExp(`^${JSON_NUMBER}$`).test(text)) {
+    throw new Error(`rawNumber: ${JSON.stringify(text)} is not a JSON number`);
+  }
+  return { toJSON: () => RAW_NUMBER_TAG + text };
+}
+
 // --- JWS primitives (mirror assertion.ts exactly) ------------------------------
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
-const compactJson = (obj) => JSON.stringify(obj);
+const compactJson = (obj) => JSON.stringify(obj).replace(RAW_NUMBER_STRING, "$1");
 
 function signRaw(kid, data) {
   const key = KEYS.get(kid);
@@ -466,21 +481,6 @@ const state = (kids, clock = CLOCK) => ({
   clockNumericDate: clock,
   keys: kids.map(keyRef),
 });
-
-// A JSON number written exactly as `text`. JSON.stringify writes a number in
-// its shortest form, so a clock of 1780315501.0 would be written 1780315501
-// and its fixture would test the integer clock again. JSON.stringify writes
-// rawNumber(text) as a tagged string, and the write step below replaces that
-// string with `text`, unquoted.
-const JSON_NUMBER = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
-const RAW_NUMBER_TAG = "aap-conformance:raw-number:";
-const RAW_NUMBER_STRING = new RegExp(`"${RAW_NUMBER_TAG}(${JSON_NUMBER})"`, "g");
-function rawNumber(text) {
-  if (!new RegExp(`^${JSON_NUMBER}$`).test(text)) {
-    throw new Error(`rawNumber: ${JSON.stringify(text)} is not a JSON number`);
-  }
-  return { toJSON: () => RAW_NUMBER_TAG + text };
-}
 
 // --- fixtures -------------------------------------------------------------------
 
@@ -840,6 +840,30 @@ fixture("cgt-compact-clock-unsafe-integer", {
   token: CGT_TOKEN,
 });
 
+// A number written with a zero fraction is the integer it names, in the
+// claim set and in `presentations` as in the verifier clock: JSON.parse cannot
+// tell 1780315500.0 from 1780315500, and the Python verifier reads the float
+// json.loads gives as that integer. The fixture below pins it for a NumericDate
+// claim; cgt-compact-replayed-presentations-zero-fraction pins it for
+// `presentations`. It is a must-reject fixture because the ACCEPT fixtures
+// carry the spec repo's token bytes unchanged, and this token is minted here.
+fixture("cgt-compact-expired-exp-zero-fraction", {
+  description:
+    "The claim set, key, and pinned clock of cgt-compact-expired (clock one second past exp), with one difference in the signed claim-set bytes: exp is written with a zero fraction (\"exp\":1780315500.0). A number written with a zero fraction is the integer it names (JSON.parse cannot tell 1780315500.0 from 1780315500, and a JSON Schema integer admits it), so exp is a NumericDate integer, the claim set is schema-valid, and expiry is the sole defect. A verifier that reads the number as a non-integer rejects with CLAIM_SCHEMA instead. Verifier MUST REJECT with EXPIRED.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
+  verifierState: state(["broker-key-1"], CLOCK_PAST_CGT_EXP),
+  expected: { verifyResult: "REJECT", rejectCategory: "EXPIRED", reasonContains: "expired" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: mintCompact(
+    "broker-key-1",
+    compactHeader("broker-key-1"),
+    cgtClaims({ exp: rawNumber(`${IAT + 300}.0`) }),
+  ),
+});
+
 fixture("cgt-compact-missing-trust-class", {
   description:
     "A CGT missing the REQUIRED trust_class claim (§4.2). Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA.",
@@ -1007,6 +1031,20 @@ fixture("cgt-compact-replayed", {
   spec: [ref("§8.1 Replay Prevention"), ref("§4.2 Token Structure")],
   verifierState: state(["broker-key-1"]),
   presentations: 2,
+  expected: { verifyResult: "REJECT", rejectCategory: "REPLAYED_JTI", reasonContains: "jti" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+fixture("cgt-compact-replayed-presentations-zero-fraction", {
+  description:
+    "Byte-identical to cgt-compact-replayed (the spec repo's cgt-v1.jwt presented twice to the same verifier); only the presentation count differs: it is written with a zero fraction (presentations: 2.0). A number written with a zero fraction is the integer it names (JSON.parse cannot tell 2.0 from 2, and Python's json.loads gives a float whose is_integer() is true), so the token is presented twice: the first presentation is accepted and the expected verdict pins the second. A harness that reads 2.0 as not an integer presents the token once and wrongly ACCEPTs. Verifier MUST REJECT with REPLAYED_JTI.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§8.1 Replay Prevention"), ref("§4.2 Token Structure")],
+  verifierState: state(["broker-key-1"]),
+  presentations: rawNumber("2.0"),
   expected: { verifyResult: "REJECT", rejectCategory: "REPLAYED_JTI", reasonContains: "jti" },
   schemaValid: true,
   headerSchemaValid: true,
