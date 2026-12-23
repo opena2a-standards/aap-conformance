@@ -87,7 +87,19 @@ from dilithium_py.ml_dsa import ML_DSA_65
 B64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DID_RE = re.compile(r"^did:")
 JTI_RE = re.compile(r"^[0-9a-f]{32}$")
-TRUST_CLASS_RE = re.compile(r"^[a-z0-9_-]+:[a-z0-9_-]+$")
+# trust_class (AAP-SPEC §4.2), the two forms the claim schemas admit at the
+# current spec: the capability grammar of AIP §4.1 (a namespace, optionally
+# prefixed with the defining organization's domain, then a colon and an
+# action, e.g. acme.com/orders:read) and the legacy namespace:action form
+# (orders:read) that claim schema v1 keeps accepting. Both are applied with
+# fullmatch: under match, `$` also matches before a final line break, which
+# the Node verifier's ECMA-262 engine rejects.
+TRUST_CLASS_AIP_RE = re.compile(r"(?:[a-z0-9-]+(?:\.[a-z0-9-]+)+/)?[a-z][a-z0-9_]*:[a-z][a-z0-9_]*")
+TRUST_CLASS_LEGACY_RE = re.compile(r"[a-z0-9_-]+:[a-z0-9_-]+")
+TRUST_CLASS_FORM = (
+    "must be an ATX capability, [domain/]namespace:action (e.g. acme.com/orders:read), "
+    "or the legacy namespace:action form (orders:read), not a scope"
+)
 SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 # AAP-SPEC §9.5: EdDSA (RFC 8037) + ML-DSA-65 (FIPS 204, JOSE registration
 # RFC 9964). ML-DSA-44/87, though JOSE-registered, are NOT in the AAP registry.
@@ -303,8 +315,9 @@ CHECKS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "nonempty": (_nonempty, "must be a non-empty string"),
     "string": (lambda v: isinstance(v, str), "must be a string"),
     "trustClass": (
-        lambda v: isinstance(v, str) and bool(TRUST_CLASS_RE.match(v)),
-        "must match ^[a-z0-9_-]+:[a-z0-9_-]+$ (an abstract ATX trust class, not a scope)",
+        lambda v: isinstance(v, str)
+        and bool(TRUST_CLASS_AIP_RE.fullmatch(v) or TRUST_CLASS_LEGACY_RE.fullmatch(v)),
+        TRUST_CLASS_FORM,
     ),
     "issuerChain": (
         lambda v: isinstance(v, list) and len(v) >= 1 and all(_is_did(x) for x in v),

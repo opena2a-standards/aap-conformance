@@ -517,6 +517,37 @@
       "description": "The §4.7 CGT claim set plus a private claim x_tenant, with aap_crit naming authorization_details, cnf and x_tenant. §4.5: a verifier that encounters a name in aap_crit that it does not implement MUST reject the token — the reference verifiers implement authorization_details and cnf as mandatory to understand and nothing else. The claim set is schema-valid (unknown claims are optional to ignore unless named in aap_crit, §9.6), the signature and the presenter proof are valid; the unsupported aap_crit name is the sole defect. Verifier MUST REJECT with CRIT_NOT_UNDERSTOOD."
     },
     {
+      "fixture": "fixtures/cgt-compact-domain-trust-class-valid.json",
+      "name": "aap-v1/cgt-compact-domain-trust-class-valid",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "JSON Web Signature"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current CGT example (examples/tokens/cgt-v1.jwt at claimSchemaRef): the §4.2 claim set of cgt-compact-valid with trust_class acme.com/orders:read, an ATX capability whose namespace is prefixed with the defining organization's domain (the AIP §4.1 capability grammar the CGT claim schema admits beside the legacy orders:read form). Signed by broker-key-1. Verifier MUST ACCEPT."
+    },
+    {
       "fixture": "fixtures/cgt-compact-duplicate-header-member.json",
       "name": "aap-v1/cgt-compact-duplicate-header-member",
       "fixtureType": "cgt",
@@ -578,6 +609,52 @@
       ],
       "expected": "REJECT[EXPIRED]",
       "description": "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs — one second past exp. The signature IS valid; expiry is the sole defect. Verifier MUST REJECT with EXPIRED."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-fgc-domain-trust-class-valid.json",
+      "name": "aap-v1/cgt-compact-fgc-domain-trust-class-valid",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.7 Example with authorization details"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.6 Proof of possession"
+        },
+        {
+          "id": "AAP-BROKER-PROFILE",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-BROKER-PROFILE.md",
+          "section": "§6.8 Presentation binding (signed challenge)"
+        },
+        {
+          "id": "RFC 9396",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc9396",
+          "section": "OAuth 2.0 Rich Authorization Requests (the authorization_details claim)"
+        },
+        {
+          "id": "RFC 7800",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7800",
+          "section": "Proof-of-Possession Key Semantics for JWTs (the cnf claim)"
+        },
+        {
+          "id": "RFC 7638",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7638",
+          "section": "JSON Web Key (JWK) Thumbprint (the jkt confirmation method, RFC 9449 §6.1)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current §4.7 CGT example (examples/tokens/cgt-v1.fgc.jwt at claimSchemaRef): the claim set of cgt-compact-fgc-valid (authorization_details, aap_crit, cnf bound by thumbprint to agent-key-1) with trust_class acme.com/orders:read. The presentation carries the presenter's signed-challenge proof. Verifier MUST ACCEPT."
     },
     {
       "fixture": "fixtures/cgt-compact-fgc-valid.json",
@@ -684,6 +761,38 @@
       "description": "The spec repo's cgt-v1.jwt presented TWICE to the same verifier (presentations: 2). §8.1: receivers MUST track used jti values for the token's TTL window and MUST reject a repeated identifier. The first presentation is accepted; the expected verdict pins the second. Verifier MUST REJECT with REPLAYED_JTI."
     },
     {
+      "fixture": "fixtures/cgt-compact-trust-class-line-break.json",
+      "name": "aap-v1/cgt-compact-trust-class-line-break",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        }
+      ],
+      "expected": "REJECT[CLAIM_SCHEMA]",
+      "description": "A CGT whose trust_class is orders:read followed by a line break (U+000A). Neither form of the trust_class grammar admits a line break, and the CGT claim schema at claimSchemaRef rejects one with a `not` keyword: a pattern ending in `$` alone admits the value in an engine where `$` also matches before a final line break. Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-trust-class-prefix-not-a-domain.json",
+      "name": "aap-v1/cgt-compact-trust-class-prefix-not-a-domain",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        }
+      ],
+      "expected": "REJECT[CLAIM_SCHEMA]",
+      "description": "A CGT whose trust_class is acme/orders:read: the namespace prefix has no dot, so it is not a domain, and the value matches neither the AIP §4.1 capability grammar (an optional domain prefix, then namespace:action) nor the legacy namespace:action form, which has no slash. Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA."
+    },
+    {
       "fixture": "fixtures/cgt-compact-trust-class-scope-shaped.json",
       "name": "aap-v1/cgt-compact-trust-class-scope-shaped",
       "fixtureType": "cgt",
@@ -755,6 +864,37 @@
       ],
       "expected": "ACCEPT",
       "description": "The spec repo's generated CGT (examples/tokens/cgt-v1.jwt), ratified byte-for-byte from the Secretless reference broker assertion: a compact EdDSA JWT with the §4.2 claim set, signed by broker-key-1. Verifier MUST ACCEPT."
+    },
+    {
+      "fixture": "fixtures/cgt-general-domain-trust-class-valid.json",
+      "name": "aap-v1/cgt-general-domain-trust-class-valid",
+      "fixtureType": "cgt",
+      "tokenForm": "general",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.4 Multi-Signature Form"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "JSON Web Signature"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current multi-signature CGT example (examples/tokens/cgt-v1.general.json at claimSchemaRef): the claim set of cgt-general-valid with trust_class acme.com/orders:read, as JWS General JSON Serialization with two Ed25519 entries (broker-key-1, broker-key-2). Both declared entries verify. Verifier MUST ACCEPT."
     },
     {
       "fixture": "fixtures/cgt-general-one-bad-signature.json",
@@ -838,6 +978,47 @@
       ],
       "expected": "REJECT[BAD_SIGNATURE]",
       "description": "The hybrid CGT with the ML-DSA-65 entry verifying and the Ed25519 entry declaring kid broker-key-1 but carrying a signature produced by broker-key-2. The post-quantum half alone MUST NOT carry the token: every declared entry verifies or the token rejects (§9.4). Verifier MUST REJECT with BAD_SIGNATURE."
+    },
+    {
+      "fixture": "fixtures/cgt-hybrid-general-domain-trust-class-valid.json",
+      "name": "aap-v1/cgt-hybrid-general-domain-trust-class-valid",
+      "fixtureType": "cgt",
+      "tokenForm": "general",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.4 Multi-Signature Form (hybrid profile)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§8.2 Cryptographic Agility"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "JSON Web Signature"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        },
+        {
+          "id": "RFC 9964",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc9964",
+          "section": "ML-DSA for JOSE and COSE (the ML-DSA-65 alg and AKP key type)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current hybrid CGT example (examples/tokens/cgt-v1.hybrid.general.json at claimSchemaRef): the claim set of cgt-hybrid-general-valid with trust_class acme.com/orders:read, with one Ed25519 entry (broker-key-1) and one ML-DSA-65 entry (broker-pqc-1) over the same payload. Both declared entries verify and both suite families the path policy requires are present. Verifier MUST ACCEPT."
     },
     {
       "fixture": "fixtures/cgt-hybrid-general-valid.json",
@@ -985,6 +1166,42 @@
       "description": "A compact CGT whose protected header declares alg ML-DSA-44 — registered for JOSE by RFC 9964 but absent from the AAP §9.5 registry (only ML-DSA-65 is). The signature is a real ML-DSA-65 signature over these exact bytes; the verifier MUST reject the unregistered suite at the header stage rather than downgrade or guess (§8.2). Verifier MUST REJECT with UNKNOWN_ALG."
     },
     {
+      "fixture": "fixtures/cgt-mldsa65-compact-domain-trust-class-valid.json",
+      "name": "aap-v1/cgt-mldsa65-compact-domain-trust-class-valid",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization (PQ-interop lane)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.5 Suite Registry (v1)"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "JSON Web Signature"
+        },
+        {
+          "id": "RFC 9964",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc9964",
+          "section": "ML-DSA for JOSE and COSE (the ML-DSA-65 alg and AKP key type)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current PQ-interop CGT example (examples/tokens/cgt-v1.mldsa65.jwt at claimSchemaRef): the claim set of cgt-mldsa65-compact-valid with trust_class acme.com/orders:read, a compact ML-DSA-65 JWT signed by broker-pqc-1. Verifier MUST ACCEPT."
+    },
+    {
       "fixture": "fixtures/cgt-mldsa65-compact-valid.json",
       "name": "aap-v1/cgt-mldsa65-compact-valid",
       "fixtureType": "cgt",
@@ -1123,6 +1340,83 @@
       ],
       "expected": "REJECT[NOT_ATTENUATED]",
       "description": "A DA delegated from a delegator DA at max_depth 2 (reporting-bot, minted here) onward to audit-bot, claiming max_depth 2 itself. §5.3: max_depth is the remaining delegation depth BELOW an assertion, so a DA one link below a depth-2 delegator may carry at most 1; claiming 2 would hand the delegatee as much remaining depth as its delegator held. act nests the chain (act.sub reporting-bot, act.act.sub orders-reader), scope, trust_class and the validity window equal the delegator's, no authorization_details is carried, the signature is valid; the depth is the sole defect. Verifier MUST REJECT with NOT_ATTENUATED."
+    },
+    {
+      "fixture": "fixtures/da-compact-domain-trust-class-valid.json",
+      "name": "aap-v1/da-compact-domain-trust-class-valid",
+      "fixtureType": "da",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§5.3 Assertion Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "JSON Web Signature"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current DA example (examples/tokens/da-v1.jwt at claimSchemaRef): the §5.3 claim set of da-compact-valid with trust_class acme.com/orders:read. The delegation context carries the current CGT example as the delegator token, whose trust_class is the same domain-prefixed capability, so the DA trust_class equals its delegator's. Verifier MUST ACCEPT."
+    },
+    {
+      "fixture": "fixtures/da-compact-fgc-domain-trust-class-valid.json",
+      "name": "aap-v1/da-compact-fgc-domain-trust-class-valid",
+      "fixtureType": "da",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (trust_class)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§5.5 Example of an attenuated delegation"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§5.4 Attenuation"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.6 Proof of possession"
+        },
+        {
+          "id": "AAP-BROKER-PROFILE",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-BROKER-PROFILE.md",
+          "section": "§6.8 Presentation binding (signed challenge)"
+        },
+        {
+          "id": "RFC 9396",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc9396",
+          "section": "OAuth 2.0 Rich Authorization Requests (the authorization_details claim)"
+        },
+        {
+          "id": "RFC 7800",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7800",
+          "section": "Proof-of-Possession Key Semantics for JWTs (the cnf claim)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "The spec repo's current §5.5 DA example (examples/tokens/da-v1.fgc.jwt at claimSchemaRef): the claim set of da-compact-fgc-valid with trust_class acme.com/orders:read, attenuated from the current §4.7 grant, which the delegation context carries as the delegator token with the same domain-prefixed trust_class. Verifier MUST ACCEPT."
     },
     {
       "fixture": "fixtures/da-compact-fgc-valid.json",

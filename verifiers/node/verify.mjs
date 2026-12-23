@@ -101,7 +101,15 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
 const DID_RE = /^did:/;
 const JTI_RE = /^[0-9a-f]{32}$/;
-const TRUST_CLASS_RE = /^[a-z0-9_-]+:[a-z0-9_-]+$/;
+// trust_class (AAP-SPEC §4.2), the two forms the claim schemas admit at the
+// current spec: the capability grammar of AIP §4.1 (a namespace, optionally
+// prefixed with the defining organization's domain, then a colon and an
+// action, e.g. acme.com/orders:read) and the legacy namespace:action form
+// (orders:read) that claim schema v1 keeps accepting.
+const TRUST_CLASS_AIP_RE = /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)+\/)?[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/;
+const TRUST_CLASS_LEGACY_RE = /^[a-z0-9_-]+:[a-z0-9_-]+$/;
+const TRUST_CLASS_FORM =
+  "must be an ATX capability, [domain/]namespace:action (e.g. acme.com/orders:read), or the legacy namespace:action form (orders:read), not a scope";
 const SHA256_REF_RE = /^sha256:[0-9a-f]{64}$/;
 // AAP-SPEC §9.5: EdDSA (RFC 8037) + ML-DSA-65 (FIPS 204, JOSE registration
 // RFC 9964). ML-DSA-44/87, though JOSE-registered, are NOT in the AAP registry.
@@ -371,8 +379,8 @@ const CHECKS = {
   nonempty: [(v) => nonempty(v), "must be a non-empty string"],
   string: [(v) => typeof v === "string", "must be a string"],
   trustClass: [
-    (v) => typeof v === "string" && TRUST_CLASS_RE.test(v),
-    "must match ^[a-z0-9_-]+:[a-z0-9_-]+$ (an abstract ATX trust class, not a scope)",
+    (v) => typeof v === "string" && (TRUST_CLASS_AIP_RE.test(v) || TRUST_CLASS_LEGACY_RE.test(v)),
+    TRUST_CLASS_FORM,
   ],
   issuerChain: [
     (v) => Array.isArray(v) && v.length >= 1 && v.every(isDid),
