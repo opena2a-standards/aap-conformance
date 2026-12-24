@@ -1210,7 +1210,7 @@ fixture("da-compact-outlives-delegator", {
     "The §5.5 DA claim set with exp = iat + 600, later than the delegator's exp = iat + 300 (the §4.7 grant, carried as the delegator token). §5.4: a DA can only carry less than the delegator's grant, and iat/exp are the token's validity window (§4.2), so a DA that outlives its delegator carries authority after the delegator's has lapsed. The pinned clock (iat + 30) is inside both windows, the signature, the presenter proof (agent-key-2), scope, trust_class, authorization_details and max_depth are all valid; the later exp is the sole defect. Verifier MUST REJECT with NOT_ATTENUATED.",
   fixtureType: "da",
   tokenForm: "compact",
-  spec: [ref("§5.4 Attenuation (a DA carries less than the delegator's grant)"), ref("§4.2 Token Structure (iat/exp: the validity window)"), ref("§5.3 Assertion Form")],
+  spec: [ref("§5.4 Attenuation (a DA carries less than the delegator's grant)"), ref("§4.2 Token Structure (iat/exp: the validity window)"), ref("§5.3 Assertion Form (the sentence bounding a DA's exp by its delegator's exp is not in 0.5.0-draft; the spec states it from 0.6.0-draft)")],
   verifierState: state(["broker-key-1"]),
   delegation: { delegatorToken: CGT_FGC_TOKEN },
   presentation: presenterProof("agent-key-2", JTI.daOutlives),
