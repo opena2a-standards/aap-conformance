@@ -156,6 +156,7 @@ const JTI = {
   cgtPeerCap: "6f708192031425364758697081920314",
   trustClassLineBreak: "708192031425364758697081920314a5",
   trustClassBarePrefix: "8192031425364758697081920314a5b6",
+  kidSuiteMismatch: "92031425364758697081920314a5b6c7",
 };
 
 // AAP-SPEC §4.4.1: entry `type` values are URIs under the family prefix.
@@ -734,6 +735,40 @@ fixture("cgt-compact-unknown-alg", {
     "broker-key-1",
     { alg: "ES256", typ: "JWT", kid: "broker-key-1" },
     cgtClaims({ jti: JTI.unknownAlg }),
+  ),
+});
+
+// The two UNKNOWN_KEY rejects. AAP-SPEC 0.5.0-draft has no sentence that says
+// what a verifier does with a kid it cannot resolve to a key of the declared
+// suite; each description names the spec text the reject rests on and quotes
+// none the spec does not hold.
+fixture("cgt-compact-unknown-key", {
+  description:
+    "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt, signed by broker-key-1); only the verifier's key set differs: it holds registry-key-1, an Ed25519 key that did not sign the token, and does not hold broker-key-1. §9.2 defines kid as the key id of the signing key in the issuer's published key material, and a compact token carries exactly one signature (§9.3), so a verifier that holds no key under the declared kid has no key to verify that signature with: it refuses the token at the header stage rather than try a key the header does not name. AAP-SPEC has no sentence that states what a verifier does with a kid it cannot resolve; the reject rests on the §9.2 kid row. The header, the claims, the signature and the clock are those of the valid fixture; the absent key is the sole defect. Verifier MUST REJECT with UNKNOWN_KEY.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§9.2 Protected Header (the kid row: key id of the signing key)"), ref("§9.3 Compact Serialization (exactly one signature)")],
+  verifierState: state(["registry-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "UNKNOWN_KEY", reasonContains: "not in" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: CGT_TOKEN,
+});
+
+fixture("cgt-compact-kid-suite-mismatch", {
+  description:
+    "A compact CGT whose protected header declares alg EdDSA and kid broker-pqc-1, the ML-DSA-65 test key. The signature is a real ML-DSA-65 signature by broker-pqc-1 over these exact bytes, and the verifier's key set holds broker-key-1 and broker-pqc-1: the alg is in the §9.5 registry, the kid resolves, and the header and claims are schema-valid. The sole defect is that the key the kid names is not a key of the declared suite. The suite of a signature is the alg of its protected header (§8.2), and §9.5 registers EdDSA as Ed25519 and ML-DSA-65 as FIPS 204, its keys published as RFC 9964 AKP JWKs; the JWK of broker-pqc-1 is an AKP key whose alg is ML-DSA-65. The verifier holds no Ed25519 key under this kid, so it refuses the token at the header stage rather than verify the signature under the key's suite, which the header does not declare. AAP-SPEC has no sentence that states what a verifier does with a kid that names a key of another suite; the reject rests on the §8.2 sentence that the suite is the header's alg and on the §9.5 registry. Verifier MUST REJECT with UNKNOWN_KEY.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§8.2 Cryptographic Agility (the suite is the alg of the protected header)"), ref("§9.5 Suite Registry (v1)"), RFC9964],
+  verifierState: state(["broker-key-1", "broker-pqc-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "UNKNOWN_KEY", reasonContains: "suite" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: mintCompact(
+    "broker-pqc-1",
+    compactHeader("broker-pqc-1"),
+    cgtClaims({ jti: JTI.kidSuiteMismatch }),
   ),
 });
 

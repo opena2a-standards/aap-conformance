@@ -13,8 +13,9 @@ pinned AAP ref and this script byte-compares:
   - the general-form ACCEPT fixtures vs examples/tokens/cgt-v1.general.json and
     cgt-v1.hybrid.general.json (structural equality of payload + signatures,
     the signed bytes)
-  - cgt-compact-expired and cgt-compact-replayed, which reuse cgt-v1.jwt
-    byte-for-byte (only the pinned clock / presentation count differ);
+  - cgt-compact-expired, cgt-compact-replayed and cgt-compact-unknown-key,
+    which reuse cgt-v1.jwt byte-for-byte (only the pinned clock / presentation
+    count / verifier key set differ);
     cgt-compact-cnf-mismatch, cgt-compact-cnf-bad-proof-signature and
     cgt-compact-cnf-no-proof, which reuse cgt-v1.fgc.jwt (only the presenter
     proof differs, is corrupted or is absent); and
@@ -62,6 +63,7 @@ def main() -> int:
         ("cgt-mldsa65-compact-valid", "cgt-v1.mldsa65.jwt"),
         ("cgt-compact-expired", "cgt-v1.jwt"),
         ("cgt-compact-replayed", "cgt-v1.jwt"),
+        ("cgt-compact-unknown-key", "cgt-v1.jwt"),
         ("cgt-compact-fgc-valid", "cgt-v1.fgc.jwt"),
         ("da-compact-fgc-valid", "da-v1.fgc.jwt"),
         ("bac-compact-session-valid", "bac-v1.session.jwt"),

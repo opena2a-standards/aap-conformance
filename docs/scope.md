@@ -56,6 +56,8 @@ What this suite verifies:
 | AAP §9.1 must-reject: signature does not verify under the declared kid | `fixtures/cgt-compact-bad-signature.json` |
 | AAP §8.2/§9.5 must-reject: unregistered `alg` (silent-downgrade guard) | `fixtures/cgt-compact-unknown-alg.json` |
 | AAP §9.5/§8.2 must-reject: `alg` `ML-DSA-44` (registered for JOSE by RFC 9964, absent from the AAP suite registry) | `fixtures/cgt-mldsa44-compact-unknown-alg.json` |
+| AAP §9.2/§9.3 must-reject: `kid` absent from the verifier's key set (token bytes identical to the valid CGT; the key set holds `registry-key-1`, which did not sign it, and not `broker-key-1`). §9.2 defines `kid` as the key id of the signing key; the spec has no sentence that states what a verifier does with a `kid` it cannot resolve | `fixtures/cgt-compact-unknown-key.json` |
+| AAP §8.2/§9.5 must-reject: `kid` names a key of another suite than the header's `alg` (`alg` `EdDSA`, `kid` `broker-pqc-1`, the ML-DSA-65 key, with a real ML-DSA-65 signature; the key set holds that key). The suite is the header's `alg` (§8.2); the spec has no sentence that states what a verifier does with a `kid` whose key is of another suite | `fixtures/cgt-compact-kid-suite-mismatch.json` |
 | AAP §9.2 must-reject: unknown header parameter, including `crit` (closed v1 header) | `fixtures/cgt-compact-crit-header.json` |
 | AAP §9.2 must-reject: duplicate protected-header member (last-wins/first-wins parser split; strict parse required) | `fixtures/cgt-compact-duplicate-header-member.json` |
 | RFC 7519 §4.1.4 must-reject: expired token (byte-identical to the valid CGT; only the pinned clock differs) | `fixtures/cgt-compact-expired.json` |
@@ -109,7 +111,7 @@ What this suite verifies:
 Each negative fixture is valid in every respect except the one defect it
 pins, so a verifier that skips that verification step (and only that step)
 wrongly ACCEPTs it. Expected outcomes pin the reject category
-(`CLOCK_INVALID`, `MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `BAD_SIGNATURE`,
+(`CLOCK_INVALID`, `MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `UNKNOWN_KEY`, `BAD_SIGNATURE`,
 `CLAIM_SCHEMA`, `CRIT_UNLISTED`, `CRIT_NOT_UNDERSTOOD`, `EXPIRED`,
 `TTL_WINDOW`, `CNF_MISMATCH`, `DELEGATOR_INVALID`, `SCOPE_NOT_SUBSET`,
 `NOT_ATTENUATED`, `HYBRID_INCOMPLETE`, `REPLAYED_JTI`), so rejecting for the wrong reason also
