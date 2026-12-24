@@ -106,9 +106,11 @@ const IAT = 1780315200;
 const CLOCK = IAT + 30;
 // One second past the CGT exp (IAT + 300).
 const CLOCK_PAST_CGT_EXP = IAT + 301;
-// 2^53: the first integer past the safe-integer range, ±(2^53 - 1), that a
-// verifier clock must lie in.
-const CLOCK_PAST_SAFE_RANGE = 2 ** 53;
+// -(2^53): the first integer below the safe-integer range, ±(2^53 - 1), that a
+// verifier clock must lie in. It is below every token's exp, so a verifier
+// that skips the range check does not find the token expired and accepts it;
+// 2^53 would be past exp, and such a verifier would still reject, as EXPIRED.
+const CLOCK_BELOW_SAFE_RANGE = -(2 ** 53);
 
 const sha256hex = (s) => createHash("sha256").update(s).digest("hex");
 const ATX_REFERENCE = "sha256:" + sha256hex("aap-example-atx");
@@ -829,11 +831,11 @@ fixture("cgt-compact-clock-absent", {
 
 fixture("cgt-compact-clock-unsafe-integer", {
   description:
-    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 9007199254740992 (2^53), the first integer past the safe-integer range ±(2^53 - 1). Past that range a JSON number does not name the same integer in every implementation (JSON.parse reads 9007199254740993 as 9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. Verifier MUST REJECT with CLOCK_INVALID.",
+    "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: -9007199254740992 (-(2^53)), the first integer below the safe-integer range ±(2^53 - 1). Outside that range a JSON number does not name the same integer in every implementation (JSON.parse reads -9007199254740993 as -9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. The clock is below the token's exp, so a verifier that skips the range check finds the token unexpired and ACCEPTs it. Verifier MUST REJECT with CLOCK_INVALID.",
   fixtureType: "cgt",
   tokenForm: "compact",
   spec: [ref("§4.3 TTL Tiers"), RFC7519_EXP],
-  verifierState: state(["broker-key-1"], CLOCK_PAST_SAFE_RANGE),
+  verifierState: state(["broker-key-1"], CLOCK_BELOW_SAFE_RANGE),
   expected: { verifyResult: "REJECT", rejectCategory: "CLOCK_INVALID", reasonContains: "clock" },
   schemaValid: true,
   headerSchemaValid: true,
