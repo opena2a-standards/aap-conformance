@@ -246,7 +246,9 @@ class KeyEntry:
 
 def build_key_set(verifier_state: dict) -> dict[str, KeyEntry]:
     keys: dict[str, KeyEntry] = {}
-    for entry in verifier_state.get("keys", []):
+    # Null keys are absent keys, as `?? []` reads them in the Node verifier.
+    entries = verifier_state.get("keys")
+    for entry in [] if entries is None else entries:
         jwk = entry["publicJwk"]
         if jwk["kty"] == "AKP":
             # RFC 9964 AKP JWK: `pub` is the base64url FIPS 204 public key;
@@ -1027,7 +1029,11 @@ def verify_fixture(fixture: dict) -> Result:
 
 
 def verify_presentation(fixture: dict, jti_cache: dict[str, int]) -> Result:
-    verifier_state = fixture.get("verifierState", {})
+    # A null, string, number or boolean verifierState carries no members, as in
+    # the Node verifier; an array is still raised, as it is there.
+    verifier_state = fixture.get("verifierState")
+    if verifier_state is None or isinstance(verifier_state, (str, int, float)):
+        verifier_state = {}
     keys = build_key_set(verifier_state)
     clock = _clock_seconds(verifier_state.get("clockNumericDate"))
     fixture_type = fixture.get("fixtureType")
