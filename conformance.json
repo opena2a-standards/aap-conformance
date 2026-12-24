@@ -280,7 +280,7 @@
         }
       ],
       "expected": "REJECT[CLOCK_INVALID]",
-      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 9007199254740992 (2^53), the first integer past the safe-integer range ±(2^53 - 1). Past that range a JSON number does not name the same integer in every implementation (JSON.parse reads 9007199254740993 as 9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. Verifier MUST REJECT with CLOCK_INVALID."
+      "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: -9007199254740992 (-(2^53)), the first integer below the safe-integer range ±(2^53 - 1). Outside that range a JSON number does not name the same integer in every implementation (JSON.parse reads -9007199254740993 as -9007199254740992; Python's json.loads keeps it exact), so the clock is refused, not judged. The clock is below the token's exp, so a verifier that skips the range check finds the token unexpired and ACCEPTs it. Verifier MUST REJECT with CLOCK_INVALID."
     },
     {
       "fixture": "fixtures/cgt-compact-cnf-bad-proof-signature.json",

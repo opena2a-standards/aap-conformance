@@ -14,6 +14,10 @@ read as that integer. These tests check that:
     (JSON.stringify would write 1780315501, and the fixture would test the
     integer clock again), while cgt-compact-expired.json keeps its integer
     clock;
+  - the unsafe-integer fixture's clock is -(2^53), below the safe range and
+    below the token's exp, so the range check is the one step that rejects
+    it: with that check removed from either verifier the fixture is accepted
+    (at 2^53 the token would still be rejected, as expired);
   - for each clock written as JSON text, the Python verifier loaded as a
     module and the Node verifier imported by a separate script return the
     same result from verify_fixture / verifyFixture and from
@@ -37,6 +41,7 @@ Usage:
 """
 from __future__ import annotations
 
+import base64
 import copy
 import importlib.util
 import json
@@ -47,6 +52,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = REPO_ROOT / "fixtures"
@@ -59,13 +65,14 @@ MODULE_NAME = "aap_conformance_python_verifier_clock"
 
 CONTROL = "cgt-compact-expired"
 ZERO_FRACTION = "cgt-compact-expired-clock-zero-fraction"
+UNSAFE_INTEGER = "cgt-compact-clock-unsafe-integer"
 # The clock fixtures: name -> (the clock as written in the file, or None when
 # the fixture has no clock, and the reject category it pins).
 CLOCK_FIXTURES = {
     ZERO_FRACTION: ("1780315501.0", "EXPIRED"),
     "cgt-compact-clock-fraction": ("1780315501.5", "CLOCK_INVALID"),
     "cgt-compact-clock-absent": (None, "CLOCK_INVALID"),
-    "cgt-compact-clock-unsafe-integer": ("9007199254740992", "CLOCK_INVALID"),
+    UNSAFE_INTEGER: ("-9007199254740992", "CLOCK_INVALID"),
 }
 
 # Not JSON text: the case that removes the clock member.
@@ -107,12 +114,16 @@ JUDGED_CLOCKS = {
 }
 
 # A script that imports the Node verifier as another program would. Its
-# arguments are the module URL, a fixture path and a JSON array of clocks
-# (JSON text, or ABSENT); it prints one result line per clock.
+# arguments are the module URL, a fixture path, a JSON array of clocks
+# (JSON text, or ABSENT) and, optionally, NO_RANGE_CHECK; it prints one result
+# line per clock. With NO_RANGE_CHECK the verifier's range check
+# (Number.isSafeInteger) passes every integer, as in a verifier without it.
+NO_RANGE_CHECK = "no-range-check"
 CONSUMER = r"""
-const [moduleUrl, path, clocks] = process.argv.slice(2);
+const [moduleUrl, path, clocks, rangeCheck] = process.argv.slice(2);
 const verifier = await import(moduleUrl);
 const { readFileSync } = await import("node:fs");
+if (rangeCheck === "no-range-check") Number.isSafeInteger = Number.isInteger;
 const named = new Map([["NaN", NaN]]);
 const outcome = (run) => {
   try {
@@ -134,6 +145,12 @@ for (const clock of JSON.parse(clocks)) {
 
 def load_fixture(name: str) -> dict:
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def token_claims(fixture: dict) -> dict:
+    """The claims in a compact fixture's token, read without verifying it."""
+    payload = fixture["token"].split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
 
 def with_clock(fixture: dict, clock: str) -> dict:
@@ -182,6 +199,19 @@ class ClockFixtureTest(unittest.TestCase):
         self.assertIsInstance(clock, float)
         self.assertEqual(clock, 1780315501)
 
+    def test_unsafe_integer_fixture_clock_is_below_the_safe_range_and_the_tokens_exp(self) -> None:
+        # Below exp the token is not expired, so a verifier that skips the
+        # range check accepts the fixture: the verdict pins the check. A clock
+        # of 2^53 is past exp, and such a verifier would still reject.
+        data = (FIXTURES / f"{UNSAFE_INTEGER}.json").read_bytes()
+        self.assertRegex(data, rb'"clockNumericDate": -9007199254740992[,\n]')
+        fixture = json.loads(data)
+        clock = fixture["verifierState"]["clockNumericDate"]
+        self.assertIs(type(clock), int)
+        self.assertEqual(clock, -(2**53))
+        self.assertLess(clock, token_claims(fixture)["exp"])
+        self.assertIn("-9007199254740992", fixture["description"])
+
     def test_expired_fixture_keeps_its_integer_clock(self) -> None:
         data = (FIXTURES / f"{CONTROL}.json").read_bytes()
         self.assertRegex(data, rb'"clockNumericDate": 1780315501[,\n]')
@@ -208,10 +238,14 @@ class ClockVerdictTest(unittest.TestCase):
         sys.modules.pop(MODULE_NAME, None)
         cls.tmp.cleanup()
 
-    def python_results(self, fixture: dict, clocks: tuple[str, ...]) -> list[dict]:
+    def python_results(self, fixture: dict, clocks: tuple[str, ...], range_check: bool = True) -> list[dict]:
+        # Without the range check the bound is past every clock tried here.
+        bound = self.verifier.MAX_SAFE_INTEGER if range_check else 2**1100
+
         def outcome(run) -> dict:
             try:
-                result = run()
+                with mock.patch.object(self.verifier, "MAX_SAFE_INTEGER", bound):
+                    result = run()
             except Exception as exc:  # reported, so a raise fails the comparison
                 return {"threw": f"{type(exc).__name__}: {exc}"}
             return {"accepted": result.accepted, "category": result.category, "reason": result.reason}
@@ -228,9 +262,16 @@ class ClockVerdictTest(unittest.TestCase):
             )
         return results
 
-    def node_results(self, path: Path, clocks: tuple[str, ...]) -> list[dict]:
+    def node_results(self, path: Path, clocks: tuple[str, ...], range_check: bool = True) -> list[dict]:
         proc = subprocess.run(
-            [NODE, str(self.consumer), NODE_VERIFY.as_uri(), str(path), json.dumps(list(clocks))],
+            [
+                NODE,
+                str(self.consumer),
+                NODE_VERIFY.as_uri(),
+                str(path),
+                json.dumps(list(clocks)),
+                *(() if range_check else (NO_RANGE_CHECK,)),
+            ],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -242,10 +283,16 @@ class ClockVerdictTest(unittest.TestCase):
         self.assertEqual([r["clock"] for r in results], list(clocks), report(proc))
         return results
 
-    def both(self, path: Path, clocks: tuple[str, ...]) -> list[tuple[dict, dict]]:
-        """(Python result, Node result) for each clock on the fixture at `path`."""
+    def both(self, path: Path, clocks: tuple[str, ...], range_check: bool = True) -> list[tuple[dict, dict]]:
+        """(Python result, Node result) for each clock on the fixture at `path`.
+
+        With `range_check` false each verifier runs without its range check on
+        the clock: it judges any integer, as a verifier that skips the check would.
+        """
         fixture = json.loads(path.read_text(encoding="utf-8"))
-        return list(zip(self.python_results(fixture, clocks), self.node_results(path, clocks)))
+        return list(
+            zip(self.python_results(fixture, clocks, range_check), self.node_results(path, clocks, range_check))
+        )
 
     def assert_clock_invalid(self, path: Path, clocks: tuple[str, ...]) -> set[str]:
         """Assert both verifiers reject every clock CLOCK_INVALID; return the reasons seen."""
@@ -277,6 +324,23 @@ class ClockVerdictTest(unittest.TestCase):
                 want = {"accepted": accepted, "category": category, "reason": reason}
                 self.assertEqual(py["fixture"], want)
                 self.assertEqual(py["presentation"], want)
+
+    def test_without_the_range_check_the_unsafe_integer_fixture_is_accepted_in_both(self) -> None:
+        # The fixture pins the range check by verdict: the clock it carries is
+        # rejected CLOCK_INVALID by both verifiers, and accepted by both once
+        # the range check is removed. 2^53 is the counter-case: without the
+        # check it is still rejected, as expired, so only the category differs.
+        path = FIXTURES / f"{UNSAFE_INTEGER}.json"
+        clock = json.dumps(load_fixture(UNSAFE_INTEGER)["verifierState"]["clockNumericDate"])
+        self.assert_clock_invalid(path, (clock, "9007199254740992"))
+        accept = {"accepted": True, "category": None, "reason": ""}
+        expired = {"accepted": False, "category": "EXPIRED", "reason": EXPIRED_REASON.format(2**53)}
+        (py, node), (py_past, node_past) = self.both(path, (clock, "9007199254740992"), range_check=False)
+        self.assertEqual(py, node, "the two verifiers differ")
+        self.assertEqual(py_past, node_past, "the two verifiers differ")
+        for entry in ("fixture", "presentation"):
+            self.assertEqual(py[entry], accept, f"{entry}: clock {clock}")
+            self.assertEqual(py_past[entry], expired, entry)
 
     def test_the_clock_is_judged_before_the_token(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
