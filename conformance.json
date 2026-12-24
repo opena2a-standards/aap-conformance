@@ -1526,7 +1526,7 @@
         {
           "id": "AAP",
           "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
-          "section": "§5.3 Assertion Form"
+          "section": "§5.3 Assertion Form (the sentence bounding a DA's exp by its delegator's exp is not in 0.5.0-draft; the spec states it from 0.6.0-draft)"
         }
       ],
       "expected": "REJECT[NOT_ATTENUATED]",

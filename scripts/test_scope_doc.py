@@ -13,8 +13,11 @@ specRefs in conformance.json, so that list cannot drift from the profile.
 A section can also state a row's rule only in spec text later than the
 version conformance.json declares. PENDING_SECTIONS lists such a section for
 its row, and the row may name it only in a clause that marks it pending a
-spec release. Both lists hold for the spec text they were checked against,
-so conformance.json's spec.version and the AAP_SPEC_REF that
+spec release. The fixture's specRefs are held to the same: an entry that
+names such a section must say the rule is not in the declared version, and
+a section the row must cite must be named by an entry that carries no such
+mark. Both lists hold for the spec text they were checked against, so
+conformance.json's spec.version and the AAP_SPEC_REF that
 .github/workflows/conformance.yml pins must be the ones recorded here.
 
 Usage:
@@ -64,6 +67,9 @@ PENDING_SECTIONS = {
     "fixtures/da-compact-outlives-delegator.json": {"§5.3"},
 }
 PENDING_MARK = "pending a spec release"
+# What a specRefs entry that names a pending section must say: the fixture's
+# rule is absent from that section in the checked text.
+ABSENT_MARK = f"not in {CHECKED_SPEC_VERSION}"
 
 
 def scope_row(scope: str, fixture: str) -> str:
@@ -78,12 +84,17 @@ def scope_row(scope: str, fixture: str) -> str:
     return rows[0]
 
 
+def aap_refs(requirement: dict) -> list[str]:
+    """The `section` text of each AAP-SPEC entry in a conformance.json requirement's specRefs."""
+    return [ref["section"] for ref in requirement["specRefs"] if ref["id"] == "AAP"]
+
+
 def aap_sections(requirement: dict) -> set[str]:
-    """The AAP-SPEC section numbers a conformance.json requirement's specRefs name."""
+    """The AAP-SPEC section numbers named by a requirement's specRefs that carry no ABSENT_MARK."""
     sections: set[str] = set()
-    for ref in requirement["specRefs"]:
-        if ref["id"] == "AAP":
-            sections.update(SECTION.findall(ref["section"]))
+    for section in aap_refs(requirement):
+        if ABSENT_MARK not in section:
+            sections.update(SECTION.findall(section))
     return sections
 
 
@@ -133,6 +144,21 @@ class ScopeRowCitationsTest(unittest.TestCase):
                     unmarked,
                     [],
                     f'the docs/scope.md row for {fixture} names {sorted(sections)} without "{PENDING_MARK}"',
+                )
+
+    def test_spec_refs_mark_pending_sections_as_absent_from_the_declared_version(self) -> None:
+        for fixture, sections in PENDING_SECTIONS.items():
+            with self.subTest(fixture=fixture):
+                self.assertIn(fixture, self.requirements)
+                unmarked = [
+                    section
+                    for section in aap_refs(self.requirements[fixture])
+                    if sections & set(SECTION.findall(section)) and ABSENT_MARK not in section
+                ]
+                self.assertEqual(
+                    unmarked,
+                    [],
+                    f'conformance.json specRefs for {fixture} name {sorted(sections)} without "{ABSENT_MARK}"',
                 )
 
     def test_lists_were_checked_against_the_declared_spec_text(self) -> None:

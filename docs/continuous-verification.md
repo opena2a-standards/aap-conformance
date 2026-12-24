@@ -70,7 +70,8 @@ They cover the scope-table rule, the README summary-line rule, the root-file
 rule and the error reporting of `scripts/conformance_profile.py`, the
 README's run commands, passing-run capture and spec-version pointer
 (`scripts/test_readme_run_capture.py`), the spec sections the scope page's
-DA expiry row cites and the one it marks pending a spec release
+DA expiry row cites, the one it marks pending a spec release and the mark
+that section carries in the fixture's `specRefs`
 (`scripts/test_scope_doc.py`), the Node verifier's module exports, their
 agreement with its CLI on every fixture and the CLI's start through a
 symbolic link (`scripts/test_node_verifier_module.py`, skipped without
