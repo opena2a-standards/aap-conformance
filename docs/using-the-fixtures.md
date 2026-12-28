@@ -32,6 +32,50 @@ rejects `CNF_MISMATCH` when the proof is absent or does not bind. A
 conforming verifier matches the expected verdict on every fixture in `fixtures/` — and
 rejects for the pinned reason, not just any reason.
 
+The other members a fixture carries, and the objects that hold the inputs above:
+
+- `fixtureType` is the token type: `ait`, `cgt`, `da` or `bac`. The reference
+  verifiers check the claim set against the rules for that type, apply the
+  60-second validity cap to a `bac` only and the delegator re-check to a `da`
+  only.
+- `tokenForm` says which member holds the token. For `general` the reference
+  verifiers read `tokenGeneral` and apply `verifierState.requiredSuites`;
+  otherwise (`compact`) they read `token`.
+- `verifierState` is the object that holds the verifier's configuration: the
+  keys, the clock and the suite policy.
+- `verifierState.keys[].kid` is the name the reference verifiers keep the
+  key under. A token whose protected header `kid` is not one of these
+  rejects `UNKNOWN_KEY`.
+- `verifierState.keys[].publicJwk` is the object that holds the key as a
+  public JWK.
+- `verifierState.keys[].publicJwk.kty` is the key type. For `AKP` the
+  reference verifiers read the key as an ML-DSA key, from `alg` and `pub`;
+  for any other value they read it as an Ed25519 key, from `x`.
+- `verifierState.keys[].publicJwk.alg` names the suite of an `AKP` key
+  (`ML-DSA-65`). A token whose header `alg` is not the suite of the key its
+  `kid` names rejects `UNKNOWN_KEY`. The reference verifiers do not read it
+  on an Ed25519 key, whose suite they take to be `EdDSA`.
+- `verifierState.keys[].publicJwk.pub` is the base64url public key of an
+  `AKP` key, which the reference verifiers verify an ML-DSA-65 signature
+  against.
+- `verifierState.keys[].publicJwk.x` is the base64url public key of an
+  Ed25519 key, which the reference verifiers verify an EdDSA signature
+  against.
+- `verifierState.keys[].publicJwk.crv`, `verifierState.keys[].publicJwk.kid`
+  and `verifierState.keys[].publicJwk.use` are informational: neither
+  reference verifier reads them. In the fixtures `crv` is `Ed25519` on the
+  `OKP` keys, `kid` repeats `verifierState.keys[].kid` and `use` is `sig`.
+- `delegation` is the object that holds `delegation.delegatorToken`. The
+  reference verifiers read it only when `fixtureType` is `da`.
+- `presentation` is the object that holds `presentation.proof`. The reference
+  verifiers read the proof only for a token with `cnf`.
+
+`$schema`, `name`, `description` and `spec` are informational: neither
+reference verifier reads them. `$schema` is a schema URL for the fixture
+format, `name` is the fixture's identifier, `description` says in prose what
+the fixture pins and the expected verdict, and `spec` lists the
+specification sections it rests on.
+
 A CGT or DA `trust_class` is an ATX capability in one of two forms, and a
 conforming verifier accepts both: the AIP §4.1 capability grammar, a
 namespace optionally prefixed with the defining organization's domain, then
