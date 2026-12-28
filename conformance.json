@@ -933,6 +933,37 @@
       "description": "The spec repo's cgt-v1.jwt presented TWICE to the same verifier (presentations: 2). §8.1: receivers MUST track used jti values for the token's TTL window and MUST reject a repeated identifier. The first presentation is accepted; the expected verdict pins the second. Verifier MUST REJECT with REPLAYED_JTI."
     },
     {
+      "fixture": "fixtures/cgt-compact-segment-not-base64url.json",
+      "name": "aap-v1/cgt-compact-segment-not-base64url",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§2 Terminology (Base64url Encoding)"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§5.2 Message Signature or MAC Validation"
+        }
+      ],
+      "expected": "REJECT[MALFORMED_TOKEN]",
+      "description": "The valid CGT (examples/tokens/cgt-v1.jwt) with one character of its signature segment replaced: the only \"-\" of the segment is written \"+\", the character the standard base64 alphabet of RFC 4648 §4 has in that place. The token still has three segments; the protected header and the §4.2 claim set are the valid token's, byte for byte. \"+\" is outside the base64url alphabet (RFC 7515 §2; RFC 4648 §5), so the signature segment is not base64url. A verifier operates on the transmitted base64url segments (§9.1). AAP-SPEC 0.5.0-draft has no sentence that states what a verifier does with a segment that is not base64url; RFC 7515 §5.2 has the signature decoded under the restriction that no other characters have been used, and the validation fail when a step fails. A decoder that admits both alphabets, as Node's Buffer.from(segment, \"base64url\") does, yields the 64 bytes of the valid signature, which verify under broker-key-1: a verifier that decodes without first checking the alphabet accepts this token. The claims are schema-valid and unexpired; the one character is the sole defect. Verifier MUST REJECT with MALFORMED_TOKEN."
+    },
+    {
       "fixture": "fixtures/cgt-compact-trust-class-line-break.json",
       "name": "aap-v1/cgt-compact-trust-class-line-break",
       "fixtureType": "cgt",
@@ -979,6 +1010,32 @@
       ],
       "expected": "REJECT[CLAIM_SCHEMA]",
       "description": "A CGT whose trust_class carries a scope-shaped value (orders.read) instead of an abstract ATX trust class (orders:read) — it fails the ^[a-z0-9_-]+:[a-z0-9_-]+$ pattern. This is the regression fixture for the reference-broker bug fixed in secretless-ai#92 (trust_class minted from the binding scope instead of the matched policy clause). Verifier MUST REJECT with CLAIM_SCHEMA."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-two-segments.json",
+      "name": "aap-v1/cgt-compact-two-segments",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization (the compact form header.payload.signature)"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§7.1 JWS Compact Serialization"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§5.2 Message Signature or MAC Validation"
+        }
+      ],
+      "expected": "REJECT[MALFORMED_TOKEN]",
+      "description": "The valid CGT (examples/tokens/cgt-v1.jwt) with its signature segment and the dot before it removed: the protected header and the §4.2 claim set, byte for byte, as two dot-separated segments. The compact form is header.payload.signature (§9.3; RFC 7515 §7.1), and the token carries exactly one signature; this one carries none, and it is not the three-segment form with an empty signature either. AAP-SPEC 0.5.0-draft has no sentence that states what a verifier does with a token that is not in the compact form; RFC 7515 §5.2 has the validation fail when the representation cannot be parsed into its components. The header is the valid one, with a registered alg and a kid the key set holds, and the claims are schema-valid and unexpired; the missing segment is the sole defect. A verifier that reads the header and the claims without requiring three segments accepts an unsigned token. Verifier MUST REJECT with MALFORMED_TOKEN."
     },
     {
       "fixture": "fixtures/cgt-compact-unknown-alg.json",

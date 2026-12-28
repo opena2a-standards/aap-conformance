@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Tests that both reference verifiers reject, rather than crash on, a structurally malformed token.
 
-Every committed fixture carries a well-formed JWS. These tests take
+The fixture set pins two such tokens, in
+fixtures/cgt-compact-two-segments.json and
+fixtures/cgt-compact-segment-not-base64url.json; every other committed fixture
+carries a well-formed JWS. The first tests take
 fixtures/cgt-compact-valid.json, which both verifiers accept, and replace its
 `token` with one that is not a well-formed JWS carrying a claim set:
 
@@ -23,6 +26,25 @@ and that the two verifiers agree. `expected` still says ACCEPT in a variant, so
 the verifiers report it as a FAIL; what is read here is the verdict they
 observed. The wording of a reason is not compared, because it can quote each
 language's own JSON parser.
+
+The last tests hold the two committed fixtures to what they say they are, so
+that the fixture set, which is what another implementation is run against,
+carries the case and not only these tests:
+
+  - each is fixtures/cgt-compact-valid.json but for the members that say what
+    a fixture is, its `expected` and its `token`, and expects a reject with
+    the category the variants above are rejected with;
+  - the token of the two-segments fixture is the valid token without its
+    signature segment and the dot before it;
+  - the token of the other has the valid token's header and payload segments,
+    and a signature segment that differs from the valid one in one character,
+    which is outside the base64url alphabet. A decoder that admits the
+    standard base64 alphabet as well reads the valid signature from it, which
+    verifies under the key `verifierState.keys` gives: only the alphabet
+    check stands between this token and an accept;
+  - each reference verifier, run over fixtures/ as the README says, reports
+    each of the two as a PASS with a reject of that category observed, and
+    the two verifiers print the same lines for it.
 
 Every file the tests write is in a temporary folder; fixtures/ is only read.
 
@@ -47,7 +69,15 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-VALID_FIXTURE = REPO_ROOT / "fixtures" / "cgt-compact-valid.json"
+FIXTURES = REPO_ROOT / "fixtures"
+VALID_FIXTURE = FIXTURES / "cgt-compact-valid.json"
+# The two committed fixtures whose compact serialization is itself broken.
+TWO_SEGMENTS_FIXTURE = "cgt-compact-two-segments"
+NOT_BASE64URL_FIXTURE = "cgt-compact-segment-not-base64url"
+MALFORMED_FIXTURES = (TWO_SEGMENTS_FIXTURE, NOT_BASE64URL_FIXTURE)
+BASE64URL_ALPHABET = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+# The members in which a malformed-token fixture may differ from the valid one.
+OWN_MEMBERS = {"name", "description", "spec", "expected", "token"}
 TEST_KEYS = REPO_ROOT / "vectors" / "test-keys.json"
 COMMANDS = {
     "node": ["node", str(REPO_ROOT / "verifiers" / "node" / "verify.mjs")],
@@ -171,6 +201,102 @@ class MalformedTokenTest(unittest.TestCase):
                     self.assertIsNotNone(reject, f"expected a reject, observed: {observed}")
                     self.assertEqual(reject[1], category, observed)
         self.assertEqual(categories["python"], categories["node"], "the verifiers do not agree")
+
+
+class MalformedTokenFixtureTest(unittest.TestCase):
+    """The two committed fixtures that carry a structurally malformed compact token."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.valid = json.loads(VALID_FIXTURE.read_text(encoding="utf-8"))
+        cls.category = malformed_tokens(cls.valid["token"])["two-segments"][1]
+
+    def load(self, name: str) -> dict:
+        path = FIXTURES / f"{name}.json"
+        self.assertTrue(path.is_file(), f"fixtures/{name}.json does not exist")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_each_fixture_is_the_valid_one_but_for_what_it_pins(self) -> None:
+        for name in MALFORMED_FIXTURES:
+            with self.subTest(fixture=name):
+                fixture = self.load(name)
+                self.assertEqual(fixture["name"], f"aap-v1/{name}")
+                self.assertEqual(
+                    {member: value for member, value in fixture.items() if member not in OWN_MEMBERS},
+                    {member: value for member, value in self.valid.items() if member not in OWN_MEMBERS},
+                )
+                self.assertEqual(set(fixture["expected"]), {"verifyResult", "rejectCategory", "reasonContains"})
+                self.assertEqual(fixture["expected"]["verifyResult"], "REJECT")
+                self.assertEqual(fixture["expected"]["rejectCategory"], self.category)
+
+    def test_the_variants_are_rejected_with_the_same_category(self) -> None:
+        # What ties the fixtures' category to the verdicts the tests above read.
+        variants = malformed_tokens(self.valid["token"])
+        for variant in ("two-segments", "header-not-base64url", "payload-not-base64url", "signature-not-base64url"):
+            with self.subTest(variant=variant):
+                self.assertEqual(variants[variant][1], self.category)
+
+    def test_two_segments_token_is_the_valid_one_without_its_signature(self) -> None:
+        token = self.load(TWO_SEGMENTS_FIXTURE)["token"]
+        header, payload, _ = self.valid["token"].split(".")
+        self.assertEqual(token, f"{header}.{payload}")
+        self.assertEqual(token, malformed_tokens(self.valid["token"])["two-segments"][0])
+
+    def test_not_base64url_token_differs_in_one_character_outside_the_alphabet(self) -> None:
+        segments = self.load(NOT_BASE64URL_FIXTURE)["token"].split(".")
+        valid_segments = self.valid["token"].split(".")
+        self.assertEqual(len(segments), 3)
+        changed = [index for index in range(3) if segments[index] != valid_segments[index]]
+        self.assertEqual(changed, [2], "only the signature segment differs from the valid token")
+        segment, valid_segment = segments[2], valid_segments[2]
+        self.assertEqual(len(segment), len(valid_segment))
+        differing = [index for index in range(len(segment)) if segment[index] != valid_segment[index]]
+        self.assertEqual(len(differing), 1, "one character differs from the valid signature segment")
+        foreign = [character for character in segment if character not in BASE64URL_ALPHABET]
+        self.assertEqual(foreign, [segment[differing[0]]])
+        self.assertEqual(sorted(set("".join(segments[:2])) - BASE64URL_ALPHABET), [])
+
+    def test_a_lenient_decoder_reads_a_signature_that_verifies(self) -> None:
+        # Both alphabets admitted, as Node's Buffer.from(segment, "base64url")
+        # admits them: the token then holds the valid signature, so a verifier
+        # that does not check the alphabet first has nothing else to refuse it
+        # for.
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        fixture = self.load(NOT_BASE64URL_FIXTURE)
+        header, payload, signature = fixture["token"].split(".")
+        lenient = b64url_decode(signature.replace("+", "-").replace("/", "_"))
+        self.assertEqual(lenient, b64url_decode(self.valid["token"].split(".")[2]))
+        kid = json.loads(b64url_decode(header))["kid"]
+        jwks = [key["publicJwk"] for key in fixture["verifierState"]["keys"] if key["kid"] == kid]
+        self.assertEqual(len(jwks), 1, f"verifierState.keys does not hold exactly one key with kid {kid}")
+        key = Ed25519PublicKey.from_public_bytes(b64url_decode(jwks[0]["x"]))
+        key.verify(lenient, f"{header}.{payload}".encode("ascii"))
+
+    def test_both_verifiers_report_a_pass_with_the_reject_observed(self) -> None:
+        # Run over fixtures/ from the repository root, as the README says.
+        entries: dict[str, dict[str, list[str]]] = {}
+        for verifier, command in COMMANDS.items():
+            run = subprocess.run(
+                [*command, "fixtures"], cwd=REPO_ROOT, capture_output=True, encoding="utf-8", timeout=300
+            )
+            with self.subTest(verifier=verifier):
+                self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+                self.assertIsNone(UNCAUGHT_RE.search(run.stdout + "\n" + run.stderr), run.stderr[-2000:])
+            lines = run.stdout.splitlines()
+            entries[verifier] = {}
+            for name in MALFORMED_FIXTURES:
+                with self.subTest(verifier=verifier, fixture=name):
+                    first = f"PASS  fixtures/{name}.json  [cgt]"
+                    self.assertIn(first, lines, f"no PASS entry for fixtures/{name}.json in the report")
+                    entry = lines[lines.index(first) : lines.index(first) + 3]
+                    entries[verifier][name] = entry
+                    self.assertEqual(entry[1], f"       expected: REJECT [{self.category}]")
+                    self.assertTrue(
+                        entry[2].startswith(f"{OBSERVED_PREFIX}REJECT[{self.category}: "),
+                        f"expected a reject with {self.category}, {entry[2].strip()}",
+                    )
+        self.assertEqual(entries["python"], entries["node"], "the verifiers do not agree")
 
 
 if __name__ == "__main__":
