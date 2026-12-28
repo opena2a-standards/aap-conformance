@@ -33,7 +33,7 @@ PASS  fixtures/ait-compact-bad-signature.json  [ait]
        observed: REJECT[BAD_SIGNATURE: signature does not verify under kid "registry-key-1"]
 ...
 
-summary: 68 pass, 0 fail (68 fixtures)
+summary: 70 pass, 0 fail (70 fixtures)
 ```
 
 This suite is the fifth in the family, alongside

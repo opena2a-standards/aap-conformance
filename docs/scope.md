@@ -67,6 +67,8 @@ What this suite verifies:
 | AAP §8.2/§9.5 must-reject: `kid` names a key of another suite than the header's `alg` (`alg` `EdDSA`, `kid` `broker-pqc-1`, the ML-DSA-65 key, with a real ML-DSA-65 signature; the key set holds that key). The suite is the header's `alg` (§8.2); the spec has no sentence that states what a verifier does with a `kid` whose key is of another suite | `fixtures/cgt-compact-kid-suite-mismatch.json` |
 | AAP §9.2 must-reject: unknown header parameter, including `crit` (closed v1 header) | `fixtures/cgt-compact-crit-header.json` |
 | AAP §9.2 must-reject: duplicate protected-header member (last-wins/first-wins parser split; strict parse required) | `fixtures/cgt-compact-duplicate-header-member.json` |
+| AAP §9.3 must-reject: compact token with two segments instead of three (the valid CGT without its signature segment and the dot before it; header and claim set byte-identical to the valid CGT). §9.3 gives the compact form as `header.payload.signature`; the spec has no sentence that states what a verifier does with a token that is not in that form | `fixtures/cgt-compact-two-segments.json` |
+| AAP §9.1/§9.3 must-reject: compact token with a segment that is not base64url (the valid CGT with the one `-` of its signature segment written `+`, the standard base64 character for the same six bits; header and claim set byte-identical to the valid CGT, and a decoder that admits both alphabets reads the valid signature). §9.1 has a verifier operate on the transmitted base64url segments; the spec has no sentence that states what a verifier does with a segment that is not base64url | `fixtures/cgt-compact-segment-not-base64url.json` |
 | RFC 7519 §4.1.4 must-reject: expired token (byte-identical to the valid CGT; only the pinned clock differs) | `fixtures/cgt-compact-expired.json` |
 | RFC 7519 §4.1.4 must-reject: expired token with the pinned clock written with a zero fraction (`1780315501.0`), which is read as that integer (token bytes identical to the expired fixture) | `fixtures/cgt-compact-expired-clock-zero-fraction.json` |
 | RFC 7519 §4.1.4 must-reject: expired token with `exp` written with a zero fraction in the signed claim set (`"exp":1780315500.0`), which is read as that integer: a NumericDate integer, so the token is judged expired, not refused `CLAIM_SCHEMA` (claim set, key and clock of the expired fixture) | `fixtures/cgt-compact-expired-exp-zero-fraction.json` |
@@ -118,7 +120,7 @@ What this suite verifies:
 Each negative fixture is valid in every respect except the one defect it
 pins, so a verifier that skips that verification step (and only that step)
 wrongly ACCEPTs it. Expected outcomes pin the reject category
-(`CLOCK_INVALID`, `MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `UNKNOWN_KEY`, `BAD_SIGNATURE`,
+(`CLOCK_INVALID`, `MALFORMED_TOKEN`, `MALFORMED_HEADER`, `UNKNOWN_HEADER_PARAM`, `UNKNOWN_ALG`, `UNKNOWN_KEY`, `BAD_SIGNATURE`,
 `CLAIM_SCHEMA`, `CRIT_UNLISTED`, `CRIT_NOT_UNDERSTOOD`, `EXPIRED`,
 `TTL_WINDOW`, `CNF_MISMATCH`, `DELEGATOR_INVALID`, `SCOPE_NOT_SUBSET`,
 `NOT_ATTENUATED`, `HYBRID_INCOMPLETE`, `REPLAYED_JTI`), so rejecting for the wrong reason also

@@ -959,6 +959,82 @@ fixture("cgt-compact-duplicate-header-member", {
   ),
 });
 
+// The two MALFORMED_TOKEN rejects: the compact serialization itself is broken,
+// where cgt-compact-duplicate-header-member is a defect inside a header that
+// the serialization carries intact. Each is derived from the valid CGT, whose
+// header and payload segments it keeps byte for byte, and neither is signed
+// here: the first has no signature and the second carries the valid one.
+// AAP-SPEC 0.5.0-draft has no sentence that says what a verifier does with a
+// token that is not in the compact form; each description names the spec text
+// the reject rests on.
+const RFC7515_COMPACT = {
+  id: "RFC 7515",
+  ref: "https://datatracker.ietf.org/doc/html/rfc7515",
+  section: "§7.1 JWS Compact Serialization",
+};
+const RFC7515_VALIDATION = {
+  id: "RFC 7515",
+  ref: "https://datatracker.ietf.org/doc/html/rfc7515",
+  section: "§5.2 Message Signature or MAC Validation",
+};
+const B64URL_SEGMENT = /^[A-Za-z0-9_-]*$/;
+
+fixture("cgt-compact-two-segments", {
+  description:
+    "The valid CGT (examples/tokens/cgt-v1.jwt) with its signature segment and the dot before it removed: the protected header and the §4.2 claim set, byte for byte, as two dot-separated segments. The compact form is header.payload.signature (§9.3; RFC 7515 §7.1), and the token carries exactly one signature; this one carries none, and it is not the three-segment form with an empty signature either. AAP-SPEC 0.5.0-draft has no sentence that states what a verifier does with a token that is not in the compact form; RFC 7515 §5.2 has the validation fail when the representation cannot be parsed into its components. The header is the valid one, with a registered alg and a kid the key set holds, and the claims are schema-valid and unexpired; the missing segment is the sole defect. A verifier that reads the header and the claims without requiring three segments accepts an unsigned token. Verifier MUST REJECT with MALFORMED_TOKEN.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§9.3 Compact Serialization (the compact form header.payload.signature)"), RFC7515_COMPACT, RFC7515_VALIDATION],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "MALFORMED_TOKEN", reasonContains: "segments" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    const token = CGT_TOKEN.slice(0, CGT_TOKEN.lastIndexOf("."));
+    if (token.split(".").length !== 2 || !CGT_TOKEN.startsWith(`${token}.`)) {
+      throw new Error("two-segments fixture is not the valid CGT's header and payload");
+    }
+    return token;
+  })(),
+});
+
+fixture("cgt-compact-segment-not-base64url", {
+  description:
+    'The valid CGT (examples/tokens/cgt-v1.jwt) with one character of its signature segment replaced: the only "-" of the segment is written "+", the character the standard base64 alphabet of RFC 4648 §4 has in that place. The token still has three segments; the protected header and the §4.2 claim set are the valid token\'s, byte for byte. "+" is outside the base64url alphabet (RFC 7515 §2; RFC 4648 §5), so the signature segment is not base64url. A verifier operates on the transmitted base64url segments (§9.1). AAP-SPEC 0.5.0-draft has no sentence that states what a verifier does with a segment that is not base64url; RFC 7515 §5.2 has the signature decoded under the restriction that no other characters have been used, and the validation fail when a step fails. A decoder that admits both alphabets, as Node\'s Buffer.from(segment, "base64url") does, yields the 64 bytes of the valid signature, which verify under broker-key-1: a verifier that decodes without first checking the alphabet accepts this token. The claims are schema-valid and unexpired; the one character is the sole defect. Verifier MUST REJECT with MALFORMED_TOKEN.',
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [
+    ref("§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"),
+    ref("§9.3 Compact Serialization"),
+    { id: "RFC 7515", ref: "https://datatracker.ietf.org/doc/html/rfc7515", section: "§2 Terminology (Base64url Encoding)" },
+    RFC7515_VALIDATION,
+  ],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "MALFORMED_TOKEN", reasonContains: "base64url" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    const cut = CGT_TOKEN.lastIndexOf(".");
+    const signingInput = CGT_TOKEN.slice(0, cut);
+    const validSegment = CGT_TOKEN.slice(cut + 1);
+    // One character changes, and to the one a lenient decoder reads as the
+    // same six bits, so the alphabet is all that separates this token from
+    // the valid one. The valid signature has a single "-"; were the published
+    // token ever to change, this stops rather than pick another character.
+    const at = validSegment.indexOf("-");
+    if (at === -1 || at !== validSegment.lastIndexOf("-")) {
+      throw new Error('segment-not-base64url fixture: the valid CGT signature does not hold exactly one "-"');
+    }
+    const segment = `${validSegment.slice(0, at)}+${validSegment.slice(at + 1)}`;
+    if (B64URL_SEGMENT.test(segment)) throw new Error("segment-not-base64url fixture is base64url");
+    const lenient = Buffer.from(segment, "base64url");
+    if (!lenient.equals(Buffer.from(validSegment, "base64url")) || !verifyRaw("broker-key-1", signingInput, lenient)) {
+      throw new Error("segment-not-base64url fixture: a lenient decoder does not read the valid signature");
+    }
+    return `${signingInput}.${segment}`;
+  })(),
+});
+
 fixture("cgt-compact-expired", {
   description:
     "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs — one second past exp. The signature IS valid; expiry is the sole defect. Verifier MUST REJECT with EXPIRED.",
