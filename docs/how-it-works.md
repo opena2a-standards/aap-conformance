@@ -1,7 +1,8 @@
 # aap-conformance: how it works
 
 Why the reference verifiers are a Node and Python pair, and how a program
-calls the Node verifier in-process. Back to the [README](../README.md).
+calls the Node verifier or the Python verifier in-process. Back to the
+[README](../README.md).
 
 ## The reference verifiers
 
@@ -59,3 +60,43 @@ throws a `RangeError` (`presentations must be at least 1`) instead of
 returning a result. To detect a jti replayed across calls (AAP-SPEC §8.1),
 keep one `Map` and pass it as `verifyPresentation(input, jtiCache)`, which
 presents the token once and does not read `presentations`.
+
+## Calling the Python verifier from code
+
+`verifiers/python/verify.py` is a module as well as the CLI. It defines
+`verify_fixture` and `verify_presentation`, the verification the CLI performs
+for each fixture, and importing it from another script does not start the
+CLI. The file is not an installed package, so the importing program puts its
+folder on `sys.path`. Saved as a `.py` file and run with `python3` from the
+repository root after `pip install -r verifiers/python/requirements.txt`,
+this script:
+
+```python
+import json
+import sys
+
+sys.path.insert(0, "verifiers/python")
+from verify import verify_fixture
+
+for name in ("cgt-compact-valid", "cgt-compact-expired"):
+    with open(f"fixtures/{name}.json", encoding="utf-8") as handle:
+        fixture = json.load(handle)
+    result = verify_fixture(fixture)
+    print(name, "ACCEPT" if result.accepted else f"REJECT {result.category}: {result.reason}")
+```
+
+prints:
+
+```text
+cgt-compact-valid ACCEPT
+cgt-compact-expired REJECT EXPIRED: token expired (exp 1780315500 <= clock 1780315501)
+```
+
+The input is the same as the Node verifier's, as a `dict`. The result is a
+`Result` with the attributes `accepted`, `category` and `reason`, with
+`category` `None` and `reason` empty on ACCEPT. `verify_fixture` presents the
+token `presentations` times against a new jti cache and returns the last
+result; an integer below 1 raises a `ValueError`
+(`presentations must be at least 1`). To detect a jti replayed across calls,
+keep one `dict` and pass it as `verify_presentation(fixture, jti_cache)`,
+which presents the token once and does not read `presentations`.
