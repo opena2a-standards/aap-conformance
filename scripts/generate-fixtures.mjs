@@ -808,6 +808,63 @@ fixture("cgt-compact-unknown-alg", {
   ),
 });
 
+// The same reject for the three other token kinds. Each is the kind's valid
+// compact fixture with the header's alg replaced by ES256: the claim set is
+// the valid token's byte for byte, the kid and the verifier inputs are
+// unchanged, and the signature is a real signature by the declared key over
+// these exact bytes, as in cgt-compact-unknown-alg.
+fixture("ait-compact-unknown-alg", {
+  description:
+    "The valid AIT's §3.2 claim set, byte for byte (examples/tokens/ait-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid AIT's typ and kid (registry-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The claims are schema-valid and unexpired; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG.",
+  fixtureType: "ait",
+  tokenForm: "compact",
+  spec: [ref("§9.5 Suite Registry (v1)"), ref("§8.2 Cryptographic Agility (no silent downgrade)")],
+  verifierState: state(["registry-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "UNKNOWN_ALG", reasonContains: "ES256" },
+  schemaValid: true,
+  headerSchemaValid: false,
+  token: mintCompact(
+    "registry-key-1",
+    { alg: "ES256", typ: "JWT", kid: "registry-key-1" },
+    aitClaims(),
+  ),
+});
+
+fixture("da-compact-unknown-alg", {
+  description:
+    "The valid DA's §5.3 claim set, byte for byte (examples/tokens/da-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid DA's typ and kid (broker-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The delegator's CGT is the one da-compact-valid carries and verifies, and the claims are schema-valid, unexpired and within the delegator's grant; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG.",
+  fixtureType: "da",
+  tokenForm: "compact",
+  spec: [ref("§9.5 Suite Registry (v1)"), ref("§8.2 Cryptographic Agility (no silent downgrade)")],
+  verifierState: state(["broker-key-1"]),
+  delegation: { delegatorToken: CGT_TOKEN },
+  expected: { verifyResult: "REJECT", rejectCategory: "UNKNOWN_ALG", reasonContains: "ES256" },
+  schemaValid: true,
+  headerSchemaValid: false,
+  token: mintCompact(
+    "broker-key-1",
+    { alg: "ES256", typ: "JWT", kid: "broker-key-1" },
+    daClaims(),
+  ),
+});
+
+fixture("bac-compact-unknown-alg", {
+  description:
+    "The valid BAC's §6.4 claim set, byte for byte (examples/tokens/bac-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid BAC's typ and kid (registry-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The claims are schema-valid and unexpired, with the 60-second validity window of §6.1; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG.",
+  fixtureType: "bac",
+  tokenForm: "compact",
+  spec: [ref("§9.5 Suite Registry (v1)"), ref("§8.2 Cryptographic Agility (no silent downgrade)")],
+  verifierState: state(["registry-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "UNKNOWN_ALG", reasonContains: "ES256" },
+  schemaValid: true,
+  headerSchemaValid: false,
+  token: mintCompact(
+    "registry-key-1",
+    { alg: "ES256", typ: "JWT", kid: "registry-key-1" },
+    bacClaims(),
+  ),
+});
+
 // The two UNKNOWN_KEY rejects. AAP-SPEC 0.5.0-draft has no sentence that says
 // what a verifier does with a kid it cannot resolve to a key of the declared
 // suite; each description names the spec text the reject rests on and quotes
