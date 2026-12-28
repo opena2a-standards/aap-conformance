@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Tests that both reference verifiers reject every valid fixture once its alg is set to none or to an unlisted alg.
 
-The fixture set pins an unknown alg only for compact CGT tokens. These tests
-hold the same for every token type and form the set carries: for each file in
-fixtures/ that expects ACCEPT they write mutated copies to a temporary folder,
+The fixture set pins an unknown alg in one compact token per token type. These
+tests hold the same for every valid token the set carries, whatever its type,
+form and suite: for each file in fixtures/ that expects ACCEPT they write
+mutated copies to a temporary folder,
 one for each of these changes to a protected header,
 
   - alg-none-signature-empty: `alg` is "none" and the signature is empty;

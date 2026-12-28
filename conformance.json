@@ -95,6 +95,27 @@
       "description": "The valid AIT's protected header and §3.2 claim set, byte for byte (examples/tokens/ait-v1.jwt), with a header declaring kid registry-key-1, but the signature was produced by broker-key-1. The claims are schema-valid and unexpired; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
     },
     {
+      "fixture": "fixtures/ait-compact-unknown-alg.json",
+      "name": "aap-v1/ait-compact-unknown-alg",
+      "fixtureType": "ait",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.5 Suite Registry (v1)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§8.2 Cryptographic Agility (no silent downgrade)"
+        }
+      ],
+      "expected": "REJECT[UNKNOWN_ALG]",
+      "description": "The valid AIT's §3.2 claim set, byte for byte (examples/tokens/ait-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid AIT's typ and kid (registry-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The claims are schema-valid and unexpired; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG."
+    },
+    {
       "fixture": "fixtures/ait-compact-valid.json",
       "name": "aap-v1/ait-compact-valid",
       "fixtureType": "ait",
@@ -223,6 +244,27 @@
       ],
       "expected": "REJECT[TTL_WINDOW]",
       "description": "A BAC with exp - iat = 300. The BAC validity window is normatively capped at 60 seconds (§6.1); a longer window turns a point-in-time behavioral attestation into a bearer credential. The claim set is schema-valid (the cap is a prose rule, not a schema rule) and the token is unexpired at the pinned clock; the window is the sole defect. Verifier MUST REJECT with TTL_WINDOW."
+    },
+    {
+      "fixture": "fixtures/bac-compact-unknown-alg.json",
+      "name": "aap-v1/bac-compact-unknown-alg",
+      "fixtureType": "bac",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.5 Suite Registry (v1)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§8.2 Cryptographic Agility (no silent downgrade)"
+        }
+      ],
+      "expected": "REJECT[UNKNOWN_ALG]",
+      "description": "The valid BAC's §6.4 claim set, byte for byte (examples/tokens/bac-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid BAC's typ and kid (registry-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The claims are schema-valid and unexpired, with the 60-second validity window of §6.1; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG."
     },
     {
       "fixture": "fixtures/bac-compact-valid.json",
@@ -1760,6 +1802,27 @@
       ],
       "expected": "REJECT[SCOPE_NOT_SUBSET]",
       "description": "The §5.3 DA claim set (the shape of da-v1.jwt) with trust_class orders:write against the delegator cgt-v1.jwt, whose trust_class is orders:read. §5.3: the delegatee's scope and trust_class MUST be equal to or a subset of the delegator's; a different trust class is a capability the delegator does not hold. scope (orders.read) is a subset, the validity window equals the delegator's, max_depth is 1, the signature is valid, and no authorization_details is carried so no §4.4 reading is involved; the trust class is the sole defect. Verifier MUST REJECT with SCOPE_NOT_SUBSET."
+    },
+    {
+      "fixture": "fixtures/da-compact-unknown-alg.json",
+      "name": "aap-v1/da-compact-unknown-alg",
+      "fixtureType": "da",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.5 Suite Registry (v1)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§8.2 Cryptographic Agility (no silent downgrade)"
+        }
+      ],
+      "expected": "REJECT[UNKNOWN_ALG]",
+      "description": "The valid DA's §5.3 claim set, byte for byte (examples/tokens/da-v1.jwt), under a protected header that declares alg ES256 — a suite absent from the §9.5 registry — with the valid DA's typ and kid (broker-key-1). The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2), whatever the token kind; rejection happens at the header stage, before any signature evaluation. The delegator's CGT is the one da-compact-valid carries and verifies, and the claims are schema-valid, unexpired and within the delegator's grant; the alg is the sole defect. Verifier MUST REJECT with UNKNOWN_ALG."
     },
     {
       "fixture": "fixtures/da-compact-valid.json",
