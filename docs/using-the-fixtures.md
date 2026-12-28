@@ -1,7 +1,8 @@
 # aap-conformance: using the fixtures against your own implementation
 
-What each fixture carries and what a conforming verifier must match. Back to
-the [README](../README.md); the fixture inventory is in the
+What each fixture carries, what a conforming verifier must match, and a script
+that runs your verifier over the whole set. Back to the
+[README](../README.md); the fixture inventory is in the
 [scope page](scope.md).
 
 ## Using the fixtures against your own implementation
@@ -94,3 +95,52 @@ protected header validate against the vendored AAP schemas. A fixture that
 carries `claimSchemaRef` names the agent-authorization-protocol commit whose
 claim schema its `schemaValid` refers to; the others refer to the pinned
 set.
+
+## Running your own verifier over the fixture set
+
+This script gives every fixture in `fixtures/` to one function and compares
+the verdict with the fixture's `expected`: `verifyResult` is `ACCEPT` or
+`REJECT`, and a `REJECT` also pins the reject category in `rejectCategory`.
+Save it as a `.py` file and run it with `python3` from the repository root:
+
+```python
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "verifiers/python")
+from verify import verify_fixture
+
+
+# REPLACE THIS FUNCTION with a call to your own verifier.
+def my_verifier(fixture):
+    """Return (accepted, category); category is None when accepted."""
+    result = verify_fixture(fixture)
+    return result.accepted, result.category
+
+
+paths = sorted(Path("fixtures").glob("*.json"))
+if not paths:
+    sys.exit("no fixtures found: run this from the repository root")
+
+mismatches = 0
+for path in paths:
+    fixture = json.loads(path.read_text(encoding="utf-8"))
+    expected = fixture["expected"]
+    want = (expected["verifyResult"] == "ACCEPT", expected.get("rejectCategory"))
+    got = my_verifier(fixture)
+    if got != want:
+        mismatches += 1
+        print(f"MISMATCH {path}: expected {want}, got {got}")
+
+print(f"{len(paths)} fixtures, {mismatches} mismatches")
+sys.exit(1 if mismatches else 0)
+```
+
+Replace `my_verifier`, which as printed calls the Python reference verifier
+[in-process](how-it-works.md#calling-the-python-verifier-from-code) and so
+needs `pip install -r verifiers/python/requirements.txt`, with a function
+that calls your own verifier. It receives the whole fixture and returns a
+tuple: whether the token was accepted, and the reject category or `None`. The
+script prints a line for each fixture whose verdict or category differs, then
+a count, and exits 1 when any fixture differs and 0 when none does.
