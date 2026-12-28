@@ -1359,6 +1359,37 @@
       "description": "A compact CGT whose protected header declares alg ML-DSA-44 — registered for JOSE by RFC 9964 but absent from the AAP §9.5 registry (only ML-DSA-65 is). The signature is a real ML-DSA-65 signature over these exact bytes; the verifier MUST reject the unregistered suite at the header stage rather than downgrade or guess (§8.2). Verifier MUST REJECT with UNKNOWN_ALG."
     },
     {
+      "fixture": "fixtures/cgt-mldsa65-compact-bad-signature.json",
+      "name": "aap-v1/cgt-mldsa65-compact-bad-signature",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization (PQ-interop lane)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.5 Suite Registry (v1)"
+        },
+        {
+          "id": "RFC 9964",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc9964",
+          "section": "ML-DSA for JOSE and COSE (the ML-DSA-65 alg and AKP key type)"
+        }
+      ],
+      "expected": "REJECT[BAD_SIGNATURE]",
+      "description": "The valid compact ML-DSA-65 CGT's protected header and §4.2 claim set, byte for byte (examples/tokens/cgt-v1.mldsa65.jwt), with a header declaring alg ML-DSA-65 and kid broker-pqc-1, but the signature is that token's ML-DSA-65 signature deterministically corrupted (first byte flipped): still 3309 bytes, the length of an ML-DSA-65 signature, and it does not verify under broker-pqc-1. The claims are schema-valid and unexpired; the signature is the sole defect. A verifier that accepts any ML-DSA-65 signature on the compact path accepts this token. Verifier MUST REJECT with BAD_SIGNATURE."
+    },
+    {
       "fixture": "fixtures/cgt-mldsa65-compact-domain-trust-class-valid.json",
       "name": "aap-v1/cgt-mldsa65-compact-domain-trust-class-valid",
       "fixtureType": "cgt",
