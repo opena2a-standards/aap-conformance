@@ -54,6 +54,7 @@ What this suite verifies:
 | AAP §9.3/§9.5 compact ML-DSA-65 form (PQ-interop lane: RFC 9964 suite, FIPS 204 deterministic signature, signed by `broker-pqc-1`) | `fixtures/cgt-mldsa65-compact-valid.json` |
 | AAP §9.4/§8.2 hybrid profile (General JSON Serialization with one Ed25519 and one ML-DSA-65 entry over the same payload, on a path whose policy requires both families) | `fixtures/cgt-hybrid-general-valid.json` |
 | AAP §9.1 must-reject: signature does not verify under the declared kid | `fixtures/cgt-compact-bad-signature.json` |
+| AAP §3.2/§9.1 must-reject: AIT whose signature does not verify under the declared kid (protected header and claim set byte-identical to the valid AIT; signed by `broker-key-1` under the declared kid `registry-key-1`) | `fixtures/ait-compact-bad-signature.json` |
 | AAP §8.2/§9.5 must-reject: unregistered `alg` (silent-downgrade guard) | `fixtures/cgt-compact-unknown-alg.json` |
 | AAP §9.5/§8.2 must-reject: `alg` `ML-DSA-44` (registered for JOSE by RFC 9964, absent from the AAP suite registry) | `fixtures/cgt-mldsa44-compact-unknown-alg.json` |
 | AAP §9.2/§9.3 must-reject: `kid` absent from the verifier's key set (token bytes identical to the valid CGT; the key set holds `registry-key-1`, which did not sign it, and not `broker-key-1`). §9.2 defines `kid` as the key id of the signing key; the spec has no sentence that states what a verifier does with a `kid` it cannot resolve | `fixtures/cgt-compact-unknown-key.json` |

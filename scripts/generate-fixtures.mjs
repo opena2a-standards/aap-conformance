@@ -733,6 +733,25 @@ fixture("cgt-compact-bad-signature", {
   })(),
 });
 
+fixture("ait-compact-bad-signature", {
+  description:
+    "The valid AIT's protected header and §3.2 claim set, byte for byte (examples/tokens/ait-v1.jwt), with a header declaring kid registry-key-1, but the signature was produced by broker-key-1. The claims are schema-valid and unexpired; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "ait",
+  tokenForm: "compact",
+  spec: [ref("§3.2 Token Structure"), ref("§9.1 Canonical Form"), ref("§9.3 Compact Serialization"), RFC8032],
+  verifierState: state(["registry-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    // The signing input of the valid AIT, so that only the signature differs.
+    const signingInput = AIT_TOKEN.slice(0, AIT_TOKEN.lastIndexOf("."));
+    const sig = signRaw("broker-key-1", signingInput);
+    if (verifyRaw("registry-key-1", signingInput, sig)) throw new Error("bad-signature fixture unexpectedly verifies");
+    return `${signingInput}.${b64url(sig)}`;
+  })(),
+});
+
 fixture("cgt-compact-unknown-alg", {
   description:
     "A CGT whose protected header declares alg ES256 — a suite absent from the §9.5 registry. The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2); rejection happens at the header stage, before any signature evaluation. Verifier MUST REJECT with UNKNOWN_ALG.",

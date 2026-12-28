@@ -1,3 +1,4 @@
+a677176d766043d95cb4895a5d40c2799511c667f7eebbdf118803a90f3015db  fixtures/ait-compact-bad-signature.json
 dc18ba04331b92cf64021f93d6d3105aa2f4cc5a3bd6adf97271cbdd189fdbc9  fixtures/ait-compact-valid.json
 6bfd883696f00eb868225aef1f1c603a15203ef7a18d42f70d4d5966ee781e40  fixtures/bac-compact-l3-missing-drift-score.json
 91de8830eab021987598e39e5009aa1072db7b6942ccd7c98d8152a3747bda6f  fixtures/bac-compact-session-valid.json
