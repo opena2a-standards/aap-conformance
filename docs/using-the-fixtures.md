@@ -76,6 +76,11 @@ format, `name` is the fixture's identifier, `description` says in prose what
 the fixture pins and the expected verdict, and `spec` lists the
 specification sections it rests on.
 
+The shape of a fixture file (its members, their types and the two forms of
+`expected`) is given as a JSON Schema in
+[`schemas/fixture.schema.json`](../schemas/fixture.schema.json), which every
+fixture in `fixtures/` validates against.
+
 A CGT or DA `trust_class` is an ATX capability in one of two forms, and a
 conforming verifier accepts both: the AIP §4.1 capability grammar, a
 namespace optionally prefixed with the defining organization's domain, then
