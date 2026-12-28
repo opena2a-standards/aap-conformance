@@ -71,6 +71,8 @@ conforming verifier must match.
   does not verify.
 - [Using the fixtures](docs/using-the-fixtures.md): the fixture fields a
   verifier reads.
+- [Adding or changing a fixture](docs/adding-a-fixture.md): how fixtures are
+  generated, which files change together, and what to run locally.
 - [Continuous verification](docs/continuous-verification.md): the CI gates
   that enforce these claims on pushes to `main` and on pull requests.
 - [How it works](docs/how-it-works.md): why the reference verifiers are a
