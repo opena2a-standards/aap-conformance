@@ -1,9 +1,9 @@
 # aap-conformance: using the fixtures against your own implementation
 
-What each fixture carries, what a conforming verifier must match, and a script
-that runs your verifier over the whole set. Back to the
-[README](../README.md); the fixture inventory is in the
-[scope page](scope.md).
+What each fixture carries, what a conforming verifier must match, a script
+that runs your verifier over the whole set, and a command that checks a copy
+of the set against `MANIFEST.sha256`. Back to the [README](../README.md); the
+fixture inventory is in the [scope page](scope.md).
 
 ## Using the fixtures against your own implementation
 
@@ -144,3 +144,51 @@ that calls your own verifier. It receives the whole fixture and returns a
 tuple: whether the token was accepted, and the reject category or `None`. The
 script prints a line for each fixture whose verdict or category differs, then
 a count, and exits 1 when any fixture differs and 0 when none does.
+
+## Checking a copied fixture set against the manifest
+
+[`MANIFEST.sha256`](../MANIFEST.sha256) pins the bytes of every fixture in
+`fixtures/`, of the test keys in `vectors/test-keys.json` and of the claim
+schemas vendored for the fixtures that carry `claimSchemaRef`. Each line is a
+SHA-256 digest in lowercase hex, two spaces and a path from the repository
+root. If you copied or vendored the fixtures into your own project, keep the
+manifest and the files it lists at those same paths, and run this from the
+root of the copy, the folder that holds `MANIFEST.sha256`:
+
+```bash
+python3 -c '
+import hashlib, pathlib, sys
+
+entries = pathlib.Path("MANIFEST.sha256").read_text(encoding="utf-8").splitlines()
+failed = 0
+for entry in entries:
+    digest, name = entry.split("  ", 1)
+    path = pathlib.Path(name)
+    if not path.is_file():
+        problem = "MISSING"
+    elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        problem = "CHANGED"
+    else:
+        continue
+    failed += 1
+    print(problem, name)
+print(f"{len(entries)} files checked, {failed} failed")
+sys.exit(1 if failed or not entries else 0)
+'
+```
+
+- A passing run prints one line, `N files checked, 0 failed`, where N is the
+  number of files the manifest lists, and exits 0.
+- A failing run prints a line for each file that differs, `CHANGED` and its
+  path, or `MISSING` and its path when the copy does not have it, then the
+  count, and exits 1. Without a `MANIFEST.sha256` in the folder it is run
+  from, the command stops with a Python error and also exits 1.
+
+A file reported as `CHANGED` that nobody edited has often had its line endings
+converted on checkout; the digests are of the bytes as committed here. The
+command compares the copy with the manifest beside it, so it does not report
+a file the manifest does not list, or a manifest that was itself changed.
+
+The manifest is in the format `sha256sum` and `shasum` read, so where one of
+them is installed, `sha256sum -c MANIFEST.sha256` or
+`shasum -a 256 -c MANIFEST.sha256` makes the same check, with its own output.
