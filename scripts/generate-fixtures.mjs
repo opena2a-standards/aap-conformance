@@ -791,6 +791,32 @@ fixture("bac-compact-bad-signature", {
   })(),
 });
 
+fixture("cgt-mldsa65-compact-bad-signature", {
+  description:
+    "The valid compact ML-DSA-65 CGT's protected header and §4.2 claim set, byte for byte (examples/tokens/cgt-v1.mldsa65.jwt), with a header declaring alg ML-DSA-65 and kid broker-pqc-1, but the signature is that token's ML-DSA-65 signature deterministically corrupted (first byte flipped): still 3309 bytes, the length of an ML-DSA-65 signature, and it does not verify under broker-pqc-1. The claims are schema-valid and unexpired; the signature is the sole defect. A verifier that accepts any ML-DSA-65 signature on the compact path accepts this token. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [ref("§9.1 Canonical Form"), ref("§9.3 Compact Serialization (PQ-interop lane)"), ref("§9.5 Suite Registry (v1)"), RFC9964],
+  verifierState: state(["broker-pqc-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    // The signing input of the valid ML-DSA-65 CGT, so that only the signature
+    // differs. vectors/test-keys.json holds one ML-DSA-65 key, so there is no
+    // second key of the suite to sign with, as cgt-compact-bad-signature does
+    // with broker-key-2; the valid signature is corrupted instead, the way
+    // mintGeneral's tamperSig does it (first byte XOR 0xff), which keeps the
+    // signature at its ML-DSA-65 length.
+    const cut = CGT_MLDSA65_TOKEN.lastIndexOf(".");
+    const signingInput = CGT_MLDSA65_TOKEN.slice(0, cut);
+    const sig = Buffer.from(CGT_MLDSA65_TOKEN.slice(cut + 1), "base64url");
+    sig[0] ^= 0xff;
+    if (verifyRaw("broker-pqc-1", signingInput, sig)) throw new Error("bad-signature fixture unexpectedly verifies");
+    return `${signingInput}.${b64url(sig)}`;
+  })(),
+});
+
 fixture("cgt-compact-unknown-alg", {
   description:
     "A CGT whose protected header declares alg ES256 — a suite absent from the §9.5 registry. The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2); rejection happens at the header stage, before any signature evaluation. Verifier MUST REJECT with UNKNOWN_ALG.",
