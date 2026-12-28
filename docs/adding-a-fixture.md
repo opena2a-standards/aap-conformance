@@ -17,8 +17,11 @@ npm install   # @noble/post-quantum, which the generator imports
 node scripts/generate-fixtures.mjs
 ```
 
-The script takes no arguments. It rewrites every fixture and then
-`MANIFEST.sha256`.
+Run without arguments, the script rewrites every fixture and then
+`MANIFEST.sha256`. With `--out <dir>` it writes both under that folder instead
+and leaves the committed files alone;
+`scripts/test_generator_reproduces_fixtures.py` runs it that way and compares
+the result with `fixtures/` byte for byte.
 
 - Each fixture is one `fixture(name, { ... })` call. The name becomes the
   file name under `fixtures/` and the last part of the fixture's `name`

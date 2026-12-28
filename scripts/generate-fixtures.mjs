@@ -25,6 +25,8 @@
 //
 // Usage:
 //     node scripts/generate-fixtures.mjs        # (re)write fixtures/ + MANIFEST.sha256
+//     node scripts/generate-fixtures.mjs --out <dir>
+//                                               # write <dir>/fixtures/ + <dir>/MANIFEST.sha256 instead
 //
 // CI re-runs this and `git diff --exit-code` pins the bytes.
 
@@ -41,7 +43,17 @@ import {
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const FIXTURES = join(ROOT, "fixtures");
+
+// Where the output goes: the repository, or the folder --out names. Inputs are
+// always read from the repository. Any other argument stops the run before
+// anything is written, so a mistyped --out cannot rewrite the committed files.
+const ARGS = process.argv.slice(2);
+if (ARGS.length !== 0 && !(ARGS.length === 2 && ARGS[0] === "--out" && ARGS[1] !== "")) {
+  console.error("usage: node scripts/generate-fixtures.mjs [--out <dir>]");
+  process.exit(2);
+}
+const OUT = ARGS.length === 0 ? ROOT : resolve(ARGS[1]);
+const FIXTURES = join(OUT, "fixtures");
 const SPEC_URL =
   "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md";
 
@@ -1593,5 +1605,5 @@ for (const f of ["cgt-claims-v1.schema.json", "da-claims-v1.schema.json"]) {
   const digest = createHash("sha256").update(readFileSync(join(ROOT, CURRENT_SCHEMAS, f))).digest("hex");
   manifestEntries.push(`${digest}  ${CURRENT_SCHEMAS}/${f}`);
 }
-writeFileSync(join(ROOT, "MANIFEST.sha256"), manifestEntries.join("\n") + "\n");
+writeFileSync(join(OUT, "MANIFEST.sha256"), manifestEntries.join("\n") + "\n");
 console.log(`wrote MANIFEST.sha256 (${manifestEntries.length} entries)`);
