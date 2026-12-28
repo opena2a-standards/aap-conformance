@@ -752,6 +752,45 @@ fixture("ait-compact-bad-signature", {
   })(),
 });
 
+fixture("da-compact-bad-signature", {
+  description:
+    "The valid DA's protected header and §5.3 claim set, byte for byte (examples/tokens/da-v1.jwt), with a header declaring kid broker-key-1, but the signature was produced by broker-key-2. The delegator's CGT is the one da-compact-valid carries and verifies, and the claims are schema-valid, unexpired and within the delegator's grant; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "da",
+  tokenForm: "compact",
+  spec: [ref("§5.3 Assertion Form"), ref("§9.1 Canonical Form"), ref("§9.3 Compact Serialization"), RFC8032],
+  verifierState: state(["broker-key-1"]),
+  delegation: { delegatorToken: CGT_TOKEN },
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    // The signing input of the valid DA, so that only the signature differs.
+    const signingInput = DA_TOKEN.slice(0, DA_TOKEN.lastIndexOf("."));
+    const sig = signRaw("broker-key-2", signingInput);
+    if (verifyRaw("broker-key-1", signingInput, sig)) throw new Error("bad-signature fixture unexpectedly verifies");
+    return `${signingInput}.${b64url(sig)}`;
+  })(),
+});
+
+fixture("bac-compact-bad-signature", {
+  description:
+    "The valid BAC's protected header and §6.4 claim set, byte for byte (examples/tokens/bac-v1.jwt), with a header declaring kid registry-key-1, but the signature was produced by broker-key-1. The claims are schema-valid and unexpired, with the 60-second validity window of §6.1; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "bac",
+  tokenForm: "compact",
+  spec: [ref("§6.4 Claim Set"), ref("§9.1 Canonical Form"), ref("§9.3 Compact Serialization"), RFC8032],
+  verifierState: state(["registry-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: (() => {
+    // The signing input of the valid BAC, so that only the signature differs.
+    const signingInput = BAC_TOKEN.slice(0, BAC_TOKEN.lastIndexOf("."));
+    const sig = signRaw("broker-key-1", signingInput);
+    if (verifyRaw("registry-key-1", signingInput, sig)) throw new Error("bad-signature fixture unexpectedly verifies");
+    return `${signingInput}.${b64url(sig)}`;
+  })(),
+});
+
 fixture("cgt-compact-unknown-alg", {
   description:
     "A CGT whose protected header declares alg ES256 — a suite absent from the §9.5 registry. The verifier MUST reject an alg it does not support rather than silently downgrade or guess (§8.2); rejection happens at the header stage, before any signature evaluation. Verifier MUST REJECT with UNKNOWN_ALG.",

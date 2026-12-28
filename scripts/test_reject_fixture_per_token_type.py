@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests that every token type has a fixture a verifier must reject, and of the AIT one.
+"""Tests that every token type has a must-reject fixture, and of the bad-signature ones.
 
 The README says the suite holds the valid AIT, CGT, DA and BAC tokens and
 single-defect must-reject variants. A token type whose fixtures all expect
@@ -8,11 +8,13 @@ that accepts every such token passes the suite. Two sets of checks:
 
   - every `fixtureType` under fixtures/ has at least one fixture that expects
     ACCEPT and at least one that expects REJECT;
-  - fixtures/ait-compact-bad-signature.json, the must-reject AIT, is the valid
-    AIT with one defect: its protected header, claim set and `verifierState`
-    are those of fixtures/ait-compact-valid.json, its signature is a 64-byte
-    Ed25519 signature that does not verify under the key `verifierState.keys`
-    gives for the header's `kid`, its `expected` is the one
+  - fixtures/<type>-compact-bad-signature.json, for the types AIT, DA and BAC,
+    is the valid token of that type with one defect: its protected header,
+    claim set and verifier inputs (`verifierState` and, on the DA, the
+    `delegation` with the delegator's token) are those of
+    fixtures/<type>-compact-valid.json, its signature is a 64-byte Ed25519
+    signature that does not verify under the key `verifierState.keys` gives
+    for the header's `kid`, its `expected` is the one
     fixtures/cgt-compact-bad-signature.json carries, and each reference
     verifier, run over fixtures/ as the README says, reports it as a PASS with
     a reject of that category observed.
@@ -39,8 +41,6 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = REPO_ROOT / "fixtures"
-AIT_VALID = "ait-compact-valid.json"
-AIT_BAD_SIGNATURE = "ait-compact-bad-signature.json"
 CGT_BAD_SIGNATURE = "cgt-compact-bad-signature.json"
 # The two commands of the README's first block, run from the repository root.
 COMMANDS = {
@@ -79,20 +79,28 @@ class RejectFixturePerTokenTypeTest(unittest.TestCase):
                     self.assertIn(outcome, found, f"no {fixture_type} fixture expects {outcome}")
 
 
-class AitBadSignatureFixtureTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.assertTrue((FIXTURES / AIT_BAD_SIGNATURE).is_file(), f"fixtures/{AIT_BAD_SIGNATURE} does not exist")
-        self.fixture = load(AIT_BAD_SIGNATURE)
-        self.valid = load(AIT_VALID)
+class BadSignatureFixtureChecks:
+    """The checks of one type's bad-signature fixture; a subclass names the type."""
 
-    def test_only_the_signature_differs_from_the_valid_ait(self) -> None:
+    fixture_type: str
+
+    def setUp(self) -> None:
+        self.name = f"{self.fixture_type}-compact-bad-signature.json"
+        self.assertTrue((FIXTURES / self.name).is_file(), f"fixtures/{self.name} does not exist")
+        self.fixture = load(self.name)
+        self.valid = load(f"{self.fixture_type}-compact-valid.json")
+
+    def test_only_the_signature_differs_from_the_valid_token(self) -> None:
         header, payload, signature = self.fixture["token"].split(".")
         valid_header, valid_payload, valid_signature = self.valid["token"].split(".")
         self.assertEqual((header, payload), (valid_header, valid_payload))
         self.assertNotEqual(signature, valid_signature)
-        for member in ("fixtureType", "tokenForm", "verifierState", "schemaValid", "headerSchemaValid"):
-            with self.subTest(member=member):
-                self.assertEqual(self.fixture[member], self.valid[member])
+        # Every other member is the valid fixture's, but for those that say what the fixture is.
+        own = {"name", "description", "spec", "expected", "token"}
+        self.assertEqual(
+            {member: value for member, value in self.fixture.items() if member not in own},
+            {member: value for member, value in self.valid.items() if member not in own},
+        )
 
     def test_signature_does_not_verify_under_the_verifier_key(self) -> None:
         from cryptography.exceptions import InvalidSignature
@@ -104,7 +112,7 @@ class AitBadSignatureFixtureTest(unittest.TestCase):
         self.assertEqual(len(jwks), 1, f"verifierState.keys does not hold exactly one key with kid {kid}")
         key = Ed25519PublicKey.from_public_bytes(b64url_decode(jwks[0]["x"]))
         signing_input = f"{header}.{payload}".encode("ascii")
-        # The key is the one that verifies the valid AIT, which has the same signing input.
+        # The key is the one that verifies the valid token, which has the same signing input.
         key.verify(b64url_decode(self.valid["token"].split(".")[2]), signing_input)
         self.assertEqual(len(b64url_decode(signature)), 64, "the signature is not 64 bytes, the Ed25519 length")
         with self.assertRaises(InvalidSignature):
@@ -120,14 +128,26 @@ class AitBadSignatureFixtureTest(unittest.TestCase):
             with self.subTest(verifier=verifier):
                 run = subprocess.run(command, cwd=REPO_ROOT, capture_output=True, timeout=300)
                 self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8", "replace")[-2000:])
-                lines = entry(run.stdout.decode("utf-8"), AIT_BAD_SIGNATURE)
-                self.assertEqual(len(lines), 3, f"no entry for fixtures/{AIT_BAD_SIGNATURE} in the report")
-                self.assertEqual(lines[0], f"PASS  fixtures/{AIT_BAD_SIGNATURE}  [ait]")
+                lines = entry(run.stdout.decode("utf-8"), self.name)
+                self.assertEqual(len(lines), 3, f"no entry for fixtures/{self.name} in the report")
+                self.assertEqual(lines[0], f"PASS  fixtures/{self.name}  [{self.fixture_type}]")
                 self.assertEqual(lines[1], f"       expected: REJECT [{category}]")
                 self.assertTrue(
                     lines[2].startswith(f"       observed: REJECT[{category}: "),
                     f"expected a reject with {category}, {lines[2].strip()}",
                 )
+
+
+class AitBadSignatureFixtureTest(BadSignatureFixtureChecks, unittest.TestCase):
+    fixture_type = "ait"
+
+
+class DaBadSignatureFixtureTest(BadSignatureFixtureChecks, unittest.TestCase):
+    fixture_type = "da"
+
+
+class BacBadSignatureFixtureTest(BadSignatureFixtureChecks, unittest.TestCase):
+    fixture_type = "bac"
 
 
 if __name__ == "__main__":

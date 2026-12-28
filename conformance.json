@@ -126,6 +126,37 @@
       "description": "The spec repo's generated AIT (examples/tokens/ait-v1.jwt): a compact EdDSA JWT with the §3.2 claim set, signed by registry-key-1. Verifier MUST ACCEPT."
     },
     {
+      "fixture": "fixtures/bac-compact-bad-signature.json",
+      "name": "aap-v1/bac-compact-bad-signature",
+      "fixtureType": "bac",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§6.4 Claim Set"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "REJECT[BAD_SIGNATURE]",
+      "description": "The valid BAC's protected header and §6.4 claim set, byte for byte (examples/tokens/bac-v1.jwt), with a header declaring kid registry-key-1, but the signature was produced by broker-key-1. The claims are schema-valid and unexpired, with the 60-second validity window of §6.1; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
+    },
+    {
       "fixture": "fixtures/bac-compact-l3-missing-drift-score.json",
       "name": "aap-v1/bac-compact-l3-missing-drift-score",
       "fixtureType": "bac",
@@ -1382,6 +1413,37 @@
       ],
       "expected": "REJECT[NOT_ATTENUATED]",
       "description": "The §5.5 DA claim set with the data entry's fieldsAllowed widened to [id, status, total, customer.name] against the §4.7 delegator grant, whose data entry allows [id, status, total]. §5.4: fieldsAllowed is an allow set member, so the delegatee's set MUST be a subset of the delegator's; an entry with no delegator entry it is narrower than or equal to makes the DA invalid. Scope, trust_class, the budget entry, max_depth and the presenter proof (agent-key-2) are all valid; the widened allow set is the sole defect. Verifier MUST REJECT with NOT_ATTENUATED."
+    },
+    {
+      "fixture": "fixtures/da-compact-bad-signature.json",
+      "name": "aap-v1/da-compact-bad-signature",
+      "fixtureType": "da",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§5.3 Assertion Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "REJECT[BAD_SIGNATURE]",
+      "description": "The valid DA's protected header and §5.3 claim set, byte for byte (examples/tokens/da-v1.jwt), with a header declaring kid broker-key-1, but the signature was produced by broker-key-2. The delegator's CGT is the one da-compact-valid carries and verifies, and the claims are schema-valid, unexpired and within the delegator's grant; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
     },
     {
       "fixture": "fixtures/da-compact-delegator-mismatch.json",
