@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests that both reference verifiers reject every valid fixture once a signature in it is altered.
 
-The fixture set pins a bad signature only for CGT tokens. These tests hold the
+The fixture set pins a bad signature only for AIT and CGT tokens. These tests hold the
 same for every token type and form the set carries: for each file in fixtures/
 that expects ACCEPT they write altered copies to a temporary folder,
 

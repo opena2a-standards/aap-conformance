@@ -60,10 +60,11 @@ too, so a key added only in this repository fails CI.
 
 Three cases need more than the table says:
 
-- The sample run in `README.md` also shows the first fixture in sorted order.
-  A new fixture that sorts before it takes its place there, and
-  `scripts/test_readme_run_capture.py` requires that first fixture to be an
-  ACCEPT.
+- The sample run in `README.md` also shows the entry of the first fixture in
+  sorted order, as the verifiers print it. A new fixture that sorts before it
+  takes its place there: copy its three lines from a run, since
+  `scripts/test_readme_run_capture.py` runs both verifiers and compares the
+  first entry each prints with the README's.
 - Removing the last fixture that carries a `verifierState` member means
   removing that member from `docs/using-the-fixtures.md`.
 - `scripts/test_scope_doc.py` holds the spec sections cited for

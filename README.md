@@ -23,15 +23,17 @@ python3 verifiers/python/verify.py fixtures
 ```
 
 A passing run prints an entry per fixture, then a summary line (first entry
-shown; the two verifiers print the same lines):
+shown; the two verifiers print the same lines). `PASS` says the verifier's
+verdict is the one the fixture expects, and the first fixture is one a
+verifier must reject:
 
 ```text
-PASS  fixtures/ait-compact-valid.json  [ait]
-       expected: ACCEPT
-       observed: ACCEPT
+PASS  fixtures/ait-compact-bad-signature.json  [ait]
+       expected: REJECT [BAD_SIGNATURE]
+       observed: REJECT[BAD_SIGNATURE: signature does not verify under kid "registry-key-1"]
 ...
 
-summary: 61 pass, 0 fail (61 fixtures)
+summary: 62 pass, 0 fail (62 fixtures)
 ```
 
 This suite is the fifth in the family, alongside
