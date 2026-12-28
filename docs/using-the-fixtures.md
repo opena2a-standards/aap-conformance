@@ -32,6 +32,28 @@ rejects `CNF_MISMATCH` when the proof is absent or does not bind. A
 conforming verifier matches the expected verdict on every fixture in `fixtures/` — and
 rejects for the pinned reason, not just any reason.
 
+The other members a fixture carries, and the objects that hold the inputs above:
+
+- `fixtureType` is the token type: `ait`, `cgt`, `da` or `bac`. The reference
+  verifiers check the claim set against the rules for that type, apply the
+  60-second validity cap to a `bac` only and the delegator re-check to a `da`
+  only.
+- `tokenForm` says which member holds the token. For `general` the reference
+  verifiers read `tokenGeneral` and apply `verifierState.requiredSuites`;
+  otherwise (`compact`) they read `token`.
+- `verifierState` is the object that holds the verifier's configuration: the
+  keys, the clock and the suite policy.
+- `delegation` is the object that holds `delegation.delegatorToken`. The
+  reference verifiers read it only when `fixtureType` is `da`.
+- `presentation` is the object that holds `presentation.proof`. The reference
+  verifiers read the proof only for a token with `cnf`.
+
+`$schema`, `name`, `description` and `spec` are informational: neither
+reference verifier reads them. `$schema` is a schema URL for the fixture
+format, `name` is the fixture's identifier, `description` says in prose what
+the fixture pins and the expected verdict, and `spec` lists the
+specification sections it rests on.
+
 A CGT or DA `trust_class` is an ATX capability in one of two forms, and a
 conforming verifier accepts both: the AIP §4.1 capability grammar, a
 namespace optionally prefixed with the defining organization's domain, then
