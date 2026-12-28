@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aap-conformance fixture file",
+  "description": "The shape of one file under fixtures/: a token, the verifier state to judge it with, and the verdict a conforming verifier must reach. docs/using-the-fixtures.md says in prose what each member is for. This schema describes the file, not the token: the decoded claim set, protected header and general-form container are held to the vendored AAP schemas by scripts/schema_validation.py, and a token that is malformed on purpose is still a string here. The fixtures name https://aap.opena2a.org/schemas/fixture-v1.json in their own `$schema` member.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "name",
+    "description",
+    "fixtureType",
+    "tokenForm",
+    "spec",
+    "verifierState",
+    "expected",
+    "schemaValid"
+  ],
+  "properties": {
+    "$schema": {
+      "description": "Informational: the schema URL the fixture names for its format.",
+      "const": "https://aap.opena2a.org/schemas/fixture-v1.json"
+    },
+    "name": {
+      "description": "Informational: the fixture's identifier, `aap-v1/` and the file name without `.json`.",
+      "type": "string",
+      "pattern": "^aap-v1/[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "description": {
+      "description": "Informational: what the fixture pins and the expected verdict, in prose.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fixtureType": {
+      "description": "The token type, which selects the claim rules a verifier applies.",
+      "enum": ["ait", "cgt", "da", "bac"]
+    },
+    "tokenForm": {
+      "description": "Which member holds the token: `token` for compact, `tokenGeneral` for general.",
+      "enum": ["compact", "general"]
+    },
+    "spec": {
+      "description": "Informational: the specification sections the fixture rests on.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/specReference" }
+    },
+    "verifierState": { "$ref": "#/$defs/verifierState" },
+    "delegation": {
+      "description": "Holds the immediate delegator's token for the AAP-SPEC sections 5.2-5.4 re-check of a DA.",
+      "type": "object",
+      "required": ["delegatorToken"],
+      "properties": {
+        "delegatorToken": {
+          "description": "The delegator's compact token: a CGT, or a DA deeper in a chain.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "presentation": {
+      "description": "Holds the presenter's proof of possession for a token with `cnf`.",
+      "type": "object",
+      "required": ["proof"],
+      "properties": {
+        "proof": { "$ref": "#/$defs/presenterProof" }
+      },
+      "additionalProperties": false
+    },
+    "presentations": {
+      "description": "How many times the fixture presents its token to one verifier; 1 when absent. `expected` pins the final presentation. A number written with a zero fraction (2.0) is that integer.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "expected": { "$ref": "#/$defs/expected" },
+    "claimSchemaRef": {
+      "description": "The agent-authorization-protocol commit whose claim schema `schemaValid` refers to, as a full 40-digit SHA-1; the pinned set when absent.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "schemaValid": {
+      "description": "For scripts/schema_validation.py: whether the decoded claim set validates against the claim schema for `fixtureType`.",
+      "type": "boolean"
+    },
+    "headerSchemaValid": {
+      "description": "For scripts/schema_validation.py: whether the decoded protected header of a compact token validates against jose-header-v1.",
+      "type": "boolean"
+    },
+    "token": {
+      "description": "The token in JWS Compact Serialization. Not held to three base64url segments here: a fixture may pin a reject on a malformed token.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tokenGeneral": {
+      "description": "The token in JWS General JSON Serialization. scripts/schema_validation.py holds it to jws-general-v1 in full.",
+      "type": "object",
+      "required": ["payload", "signatures"],
+      "properties": {
+        "payload": { "type": "string" },
+        "signatures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "protected": { "type": "string" },
+              "signature": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "anyOf": [
+    { "required": ["token"] },
+    { "required": ["tokenGeneral"] }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "required": ["tokenForm"],
+        "properties": { "tokenForm": { "const": "general" } }
+      },
+      "then": { "required": ["tokenGeneral"] }
+    },
+    {
+      "if": {
+        "required": ["tokenForm"],
+        "properties": { "tokenForm": { "const": "compact" } }
+      },
+      "then": { "required": ["token", "headerSchemaValid"] }
+    }
+  ],
+  "$defs": {
+    "specReference": {
+      "type": "object",
+      "required": ["id", "ref", "section"],
+      "properties": {
+        "id": {
+          "description": "The short name of the specification (`AAP`, `RFC 7515`).",
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "description": "Where the specification is published.",
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "description": "The section, with its title or a note.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "verifierState": {
+      "description": "The verifier's configuration: the keys, the clock and the suite policy.",
+      "type": "object",
+      "required": ["keys"],
+      "properties": {
+        "clockNumericDate": {
+          "description": "The verification time in whole seconds, to be passed through as the fixture gives it. Deliberately of any type, and optional: a clock that is absent, null, a boolean, a string, a number with a fraction or an integer outside the safe range is how a fixture pins the CLOCK_INVALID reject."
+        },
+        "keys": {
+          "description": "The public keys the verifier trusts, each under the `kid` a protected header names.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kid", "publicJwk"],
+            "properties": {
+              "kid": {
+                "description": "The name the verifier keeps the key under.",
+                "type": "string",
+                "minLength": 1
+              },
+              "publicJwk": { "$ref": "#/$defs/publicJwk" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "requiredSuites": {
+          "description": "The path's suite policy (AAP-SPEC section 8.2) for a general-form token: the signature suites that must each be present.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "publicJwk": {
+      "description": "A public key as a JWK: an Ed25519 key (`kty` OKP, key in `x`) or an ML-DSA key (`kty` AKP, suite in `alg`, key in `pub`).",
+      "type": "object",
+      "required": ["kty"],
+      "properties": {
+        "kty": { "enum": ["OKP", "AKP"] },
+        "crv": { "type": "string" },
+        "x": {
+          "description": "The base64url public key of an OKP key.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pub": {
+          "description": "The base64url public key of an AKP key.",
+          "type": "string",
+          "minLength": 1
+        },
+        "alg": {
+          "description": "The signature suite: read on an AKP key, informational on an OKP key.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kid": { "type": "string" },
+        "use": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": { "kty": { "const": "AKP" } }
+      },
+      "then": { "required": ["alg", "pub"] },
+      "else": { "required": ["x"] }
+    },
+    "presenterProof": {
+      "description": "The presenter's signed-challenge proof (broker profile section 6.8): a signature by the key in `jwk` over the challenge.",
+      "type": "object",
+      "required": ["binding", "challenge", "jwk", "signature"],
+      "properties": {
+        "binding": {
+          "description": "The proof method; `signed-challenge` is the one the suite models.",
+          "type": "string",
+          "minLength": 1
+        },
+        "challenge": {
+          "description": "The verifier's challenge, base64url.",
+          "type": "string"
+        },
+        "jwk": { "$ref": "#/$defs/publicJwk" },
+        "signature": {
+          "description": "The presenter's signature over the challenge, base64url.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "expected": {
+      "description": "The verdict a conforming verifier must reach: ACCEPT alone, or REJECT with the pinned reason.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["verifyResult"],
+          "properties": {
+            "verifyResult": { "const": "ACCEPT" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["verifyResult", "rejectCategory", "reasonContains"],
+          "properties": {
+            "verifyResult": { "const": "REJECT" },
+            "rejectCategory": {
+              "description": "The reject category the verifier must report (`EXPIRED`, `CLAIM_SCHEMA`).",
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+            },
+            "reasonContains": {
+              "description": "Text the verifier's reason must contain, compared without regard to case.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
