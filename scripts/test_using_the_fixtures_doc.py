@@ -7,10 +7,12 @@ it names that no fixture has is one they look for in vain. Two checks hold the
 page to fixtures/*.json:
 
   - every top-level member of any fixture is a code-formatted name in the page
-    (`token`), and every member of any fixture's verifierState is one under its
-    full name (`verifierState.keys`);
+    (`token`), and every member under any fixture's verifierState, at any
+    depth, is one under its full path (`verifierState.keys`,
+    `verifierState.keys[].publicJwk.kty`), where `[]` stands for the elements
+    of an array;
   - every code-formatted name in the page that begins with `verifierState.`
-    names a member that at least one fixture's verifierState has.
+    is the path of a member that at least one fixture's verifierState has.
 
 Whether the page describes a member correctly is not checked.
 
@@ -39,19 +41,35 @@ def code_names(page: str) -> set[str]:
     return {match.group(2).strip() for match in CODE_SPAN.finditer(page)}
 
 
+def member_paths(value: object, path: str) -> list[str]:
+    """The path of every member under JSON `value`, which is itself at `path`.
+
+    A member of an object is at `<path>.<name>`, and the elements of an array
+    are at `<path>[]`, so the members of the objects in an array at `keys` are
+    at `keys[].<name>`.
+    """
+    paths: list[str] = []
+    if isinstance(value, dict):
+        for name, member in value.items():
+            paths.append(f"{path}.{name}")
+            paths += member_paths(member, f"{path}.{name}")
+    elif isinstance(value, list):
+        for element in value:
+            paths += member_paths(element, f"{path}[]")
+    return paths
+
+
 def fixture_fields() -> dict[str, str]:
     """Each member name the fixtures carry -> the first fixture file that has it.
 
-    A top-level member is under its own name, a member of verifierState under
-    `verifierState.<name>`.
+    A top-level member is under its own name, a member under verifierState, at
+    any depth, under its path from `verifierState` (see member_paths).
     """
     fields: dict[str, str] = {}
     for path in sorted(FIXTURES.glob("*.json")):
         fixture = json.loads(path.read_text(encoding="utf-8"))
         names = list(fixture)
-        state = fixture.get(STATE)
-        if isinstance(state, dict):
-            names += [STATE_PREFIX + name for name in state]
+        names += member_paths(fixture.get(STATE), STATE)
         for name in names:
             fields.setdefault(name, f"fixtures/{path.name}")
     return fields
@@ -63,6 +81,23 @@ class UsingTheFixturesDocTest(unittest.TestCase):
         self.fields = fixture_fields()
         self.state_fields = {name: path for name, path in self.fields.items() if name.startswith(STATE_PREFIX)}
         self.assertTrue(self.state_fields, f"no fixture under {FIXTURES} has a {STATE} member")
+
+    def test_fields_under_verifier_state_reach_every_depth(self) -> None:
+        state = {"keys": [{"kid": "a", "publicJwk": {"kty": "OKP"}}, {"kid": "b", "publicJwk": {"pub": "cA"}}], "clock": 1}
+        self.assertEqual(
+            sorted(set(member_paths(state, STATE))),
+            [
+                "verifierState.clock",
+                "verifierState.keys",
+                "verifierState.keys[].kid",
+                "verifierState.keys[].publicJwk",
+                "verifierState.keys[].publicJwk.kty",
+                "verifierState.keys[].publicJwk.pub",
+            ],
+        )
+        self.assertEqual(member_paths(None, STATE), [])
+        nested = sorted(name for name in self.state_fields if name.count(".") > 1)
+        self.assertTrue(nested, "no fixture has a member below the direct members of verifierState")
 
     def test_page_names_every_field_the_fixtures_carry(self) -> None:
         for name, path in self.fields.items():

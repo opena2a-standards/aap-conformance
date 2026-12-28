@@ -43,6 +43,28 @@ The other members a fixture carries, and the objects that hold the inputs above:
   otherwise (`compact`) they read `token`.
 - `verifierState` is the object that holds the verifier's configuration: the
   keys, the clock and the suite policy.
+- `verifierState.keys[].kid` is the name the reference verifiers keep the
+  key under. A token whose protected header `kid` is not one of these
+  rejects `UNKNOWN_KEY`.
+- `verifierState.keys[].publicJwk` is the object that holds the key as a
+  public JWK.
+- `verifierState.keys[].publicJwk.kty` is the key type. For `AKP` the
+  reference verifiers read the key as an ML-DSA key, from `alg` and `pub`;
+  for any other value they read it as an Ed25519 key, from `x`.
+- `verifierState.keys[].publicJwk.alg` names the suite of an `AKP` key
+  (`ML-DSA-65`). A token whose header `alg` is not the suite of the key its
+  `kid` names rejects `UNKNOWN_KEY`. The reference verifiers do not read it
+  on an Ed25519 key, whose suite they take to be `EdDSA`.
+- `verifierState.keys[].publicJwk.pub` is the base64url public key of an
+  `AKP` key, which the reference verifiers verify an ML-DSA-65 signature
+  against.
+- `verifierState.keys[].publicJwk.x` is the base64url public key of an
+  Ed25519 key, which the reference verifiers verify an EdDSA signature
+  against.
+- `verifierState.keys[].publicJwk.crv`, `verifierState.keys[].publicJwk.kid`
+  and `verifierState.keys[].publicJwk.use` are informational: neither
+  reference verifier reads them. In the fixtures `crv` is `Ed25519` on the
+  `OKP` keys, `kid` repeats `verifierState.keys[].kid` and `use` is `sig`.
 - `delegation` is the object that holds `delegation.delegatorToken`. The
   reference verifiers read it only when `fixtureType` is `da`.
 - `presentation` is the object that holds `presentation.proof`. The reference
