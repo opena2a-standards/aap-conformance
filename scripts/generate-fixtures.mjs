@@ -113,11 +113,14 @@ const DELEGATEE_DID = "did:opena2a:agent:acme/reporting-bot";
 
 // 2026-06-01T12:00:00Z — the reference e2e test's fixed clock.
 const IAT = 1780315200;
-// Verifier clock for every fixture except the expiry fixture: 30s after iat,
+// Verifier clock for every fixture except the expiry, expiry-boundary and
+// verifier-clock fixtures, which pin a clock of their own: 30s after iat,
 // inside every token's validity window including the BAC 60-second TTL.
 const CLOCK = IAT + 30;
-// One second past the CGT exp (IAT + 300).
-const CLOCK_PAST_CGT_EXP = IAT + 301;
+// The exp of the CGT (cgtClaims): iat plus the 300-second policy TTL.
+const CGT_EXP = IAT + 300;
+// One second past the CGT exp.
+const CLOCK_PAST_CGT_EXP = CGT_EXP + 1;
 // -(2^53): the first integer below the safe-integer range, ±(2^53 - 1), that a
 // verifier clock must lie in. It is below every token's exp, so a verifier
 // that skips the range check does not find the token expired and accepts it;
@@ -283,7 +286,7 @@ const cgtClaims = (overrides = {}) => ({
   issuer_chain: [REGISTRY_ISSUER],
   trust_level: 4,
   iat: IAT,
-  exp: IAT + 300,
+  exp: CGT_EXP,
   jti: JTI.cgt,
   ...overrides,
 });
@@ -1204,9 +1207,74 @@ fixture("cgt-compact-expired-exp-zero-fraction", {
   token: mintCompact(
     "broker-key-1",
     compactHeader("broker-key-1"),
-    cgtClaims({ exp: rawNumber(`${IAT + 300}.0`) }),
+    cgtClaims({ exp: rawNumber(`${CGT_EXP}.0`) }),
   ),
 });
+
+// The expiry boundary, as three fixtures a verifier is run over by name: the
+// valid CGT with the clock one second before its exp, at its exp and one
+// second after. The three are one document: the token, the key set, the spec
+// references and the schema flags are the same, and what differs is the clock
+// and, with it, the expected outcome (and the name and the description), so a
+// change of verdict between two of them is the boundary and nothing else.
+// AAP-SPEC has no sentence of its own for a token presented at its exp: its
+// tokens are JWTs (§9), and RFC 7519 §4.1.4 has exp the time "on or after
+// which the JWT MUST NOT be accepted" and requires the current time to be
+// before it. So the first of the three is the last second of the validity
+// window and the second is already expired, with the category
+// cgt-compact-expired pins. Both reference verifiers compare the clock with
+// exp by >=. A verifier that compares by > accepts the second.
+const EXPIRY_BOUNDARY_NAMES =
+  "cgt-compact-clock-one-before-exp, cgt-compact-clock-equals-exp and cgt-compact-clock-one-after-exp";
+const EXPIRY_BOUNDARY_SHARED = `The three expiry-boundary fixtures (${EXPIRY_BOUNDARY_NAMES}) carry the same token, key set and spec references and differ in the clock alone, so the change of verdict between them is the boundary and nothing else.`;
+const EXPIRED_AT_BOUNDARY = { verifyResult: "REJECT", rejectCategory: "EXPIRED", reasonContains: "expired" };
+
+function expiryBoundaryFixture(name, clock, expected, description) {
+  if (!Number.isSafeInteger(clock) || Math.abs(clock - CGT_EXP) > 1) {
+    throw new Error(`${name}: the clock is not exp - 1, exp or exp + 1`);
+  }
+  // RFC 7519 §4.1.4: accepted only while the clock is before exp.
+  if ((expected.verifyResult === "ACCEPT") !== clock < CGT_EXP) {
+    throw new Error(`${name}: the expected outcome is not the one RFC 7519 §4.1.4 gives for its clock`);
+  }
+  fixture(name, {
+    description: `Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300 = ${CGT_EXP}); only the pinned verifier clock differs: ${description} ${EXPIRY_BOUNDARY_SHARED}`,
+    fixtureType: "cgt",
+    tokenForm: "compact",
+    spec: [
+      ref("§4.2 Token Structure (iat/exp: the validity window)"),
+      ref("§4.3 TTL Tiers"),
+      ref("§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"),
+      RFC7519_EXP,
+    ],
+    verifierState: state(["broker-key-1"], clock),
+    expected,
+    schemaValid: true,
+    headerSchemaValid: true,
+    token: CGT_TOKEN,
+  });
+}
+
+expiryBoundaryFixture(
+  "cgt-compact-clock-one-before-exp",
+  CGT_EXP - 1,
+  { verifyResult: "ACCEPT" },
+  `${CGT_EXP - 1}, one second before exp, the last second of the validity window. RFC 7519 §4.1.4 requires the current time to be before exp, and it is: the token is unexpired, and its signature, claims and key are those of the valid fixture. A verifier that rejects here expires a token a second early. Verifier MUST ACCEPT.`,
+);
+
+expiryBoundaryFixture(
+  "cgt-compact-clock-equals-exp",
+  CGT_EXP,
+  EXPIRED_AT_BOUNDARY,
+  `${CGT_EXP}, exactly exp. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted, and requires the current time to be before exp: a token presented at its exp is expired. AAP-SPEC has no sentence of its own for a clock equal to exp; the reject rests on §9 (AAP tokens are JWTs, RFC 7519) and RFC 7519 §4.1.4, and both reference verifiers compare the clock with exp by >=. A verifier that compares by > accepts this token for one second more. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+);
+
+expiryBoundaryFixture(
+  "cgt-compact-clock-one-after-exp",
+  CGT_EXP + 1,
+  EXPIRED_AT_BOUNDARY,
+  `${CGT_EXP + 1}, one second past exp, the clock of cgt-compact-expired. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+);
 
 fixture("cgt-compact-missing-trust-class", {
   description:

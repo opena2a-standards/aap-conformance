@@ -1,0 +1,53 @@
+{
+  "$schema": "https://aap.opena2a.org/schemas/fixture-v1.json",
+  "name": "aap-v1/cgt-compact-clock-one-after-exp",
+  "description": "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300 = 1780315500); only the pinned verifier clock differs: 1780315501, one second past exp, the clock of cgt-compact-expired. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED. The three expiry-boundary fixtures (cgt-compact-clock-one-before-exp, cgt-compact-clock-equals-exp and cgt-compact-clock-one-after-exp) carry the same token, key set and spec references and differ in the clock alone, so the change of verdict between them is the boundary and nothing else.",
+  "fixtureType": "cgt",
+  "tokenForm": "compact",
+  "spec": [
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§4.2 Token Structure (iat/exp: the validity window)"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§4.3 TTL Tiers"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+    },
+    {
+      "id": "RFC 7519",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+      "section": "§4.1.4 (exp)"
+    }
+  ],
+  "verifierState": {
+    "clockNumericDate": 1780315501,
+    "keys": [
+      {
+        "kid": "broker-key-1",
+        "publicJwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+          "kid": "broker-key-1",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "verifyResult": "REJECT",
+    "rejectCategory": "EXPIRED",
+    "reasonContains": "expired"
+  },
+  "schemaValid": true,
+  "headerSchemaValid": true,
+  "token": "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6ImJyb2tlci1rZXktMSJ9.eyJpc3MiOiJodHRwczovL2Jyb2tlci5hY21lLmV4YW1wbGUiLCJzdWIiOiJkaWQ6b3BlbmEyYTphZ2VudDphY21lL29yZGVycy1yZWFkZXIiLCJhdWQiOiJodHRwczovL2FwaS5vcmRlcnMuaW50ZXJuYWwiLCJzY29wZSI6Im9yZGVycy5yZWFkIiwidHJ1c3RfY2xhc3MiOiJvcmRlcnM6cmVhZCIsImlzc3Vlcl9jaGFpbiI6WyJkaWQ6b3BlbmEyYTphdXRob3JpdHk6b3BlbmEyYS5vcmciXSwidHJ1c3RfbGV2ZWwiOjQsImlhdCI6MTc4MDMxNTIwMCwiZXhwIjoxNzgwMzE1NTAwLCJqdGkiOiI5ZjhlN2Q2YzViNGEzOTI4MTcwNmY1ZTRkM2MyYjFhMCJ9.7zmUIjgHLztQBSxtz38bKM5_lvta8WshMA_e6zRdW4_MhUb7fw1A5dAQMAWOJUKZklBFmdJf_vfoL0_0B-eJBA"
+}

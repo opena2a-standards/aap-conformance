@@ -345,6 +345,37 @@
       "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt) with no verifier clock: verifierState carries the trusted key and no clockNumericDate. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; without a clock expiry cannot be judged, so the token is refused, not accepted unjudged. Verifier MUST REJECT with CLOCK_INVALID."
     },
     {
+      "fixture": "fixtures/cgt-compact-clock-equals-exp.json",
+      "name": "aap-v1/cgt-compact-clock-equals-exp",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300 = 1780315500); only the pinned verifier clock differs: 1780315500, exactly exp. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted, and requires the current time to be before exp: a token presented at its exp is expired. AAP-SPEC has no sentence of its own for a clock equal to exp; the reject rests on §9 (AAP tokens are JWTs, RFC 7519) and RFC 7519 §4.1.4, and both reference verifiers compare the clock with exp by >=. A verifier that compares by > accepts this token for one second more. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED. The three expiry-boundary fixtures (cgt-compact-clock-one-before-exp, cgt-compact-clock-equals-exp and cgt-compact-clock-one-after-exp) carry the same token, key set and spec references and differ in the clock alone, so the change of verdict between them is the boundary and nothing else."
+    },
+    {
       "fixture": "fixtures/cgt-compact-clock-fraction.json",
       "name": "aap-v1/cgt-compact-clock-fraction",
       "fixtureType": "cgt",
@@ -364,6 +395,68 @@
       ],
       "expected": "REJECT[CLOCK_INVALID]",
       "description": "Byte-identical to cgt-compact-expired (the spec repo's cgt-v1.jwt); only the pinned verifier clock differs: 1780315501.5, a number with a fraction. The verifier clock is whole seconds, a safe integer within ±(2^53 - 1), and is checked before the token is parsed; a clock that is not one is refused, not skipped, so expiry is never left unjudged. Verifier MUST REJECT with CLOCK_INVALID."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-clock-one-after-exp.json",
+      "name": "aap-v1/cgt-compact-clock-one-after-exp",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300 = 1780315500); only the pinned verifier clock differs: 1780315501, one second past exp, the clock of cgt-compact-expired. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED. The three expiry-boundary fixtures (cgt-compact-clock-one-before-exp, cgt-compact-clock-equals-exp and cgt-compact-clock-one-after-exp) carry the same token, key set and spec references and differ in the clock alone, so the change of verdict between them is the boundary and nothing else."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-clock-one-before-exp.json",
+      "name": "aap-v1/cgt-compact-clock-one-before-exp",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "ACCEPT",
+      "description": "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300 = 1780315500); only the pinned verifier clock differs: 1780315499, one second before exp, the last second of the validity window. RFC 7519 §4.1.4 requires the current time to be before exp, and it is: the token is unexpired, and its signature, claims and key are those of the valid fixture. A verifier that rejects here expires a token a second early. Verifier MUST ACCEPT. The three expiry-boundary fixtures (cgt-compact-clock-one-before-exp, cgt-compact-clock-equals-exp and cgt-compact-clock-one-after-exp) carry the same token, key set and spec references and differ in the clock alone, so the change of verdict between them is the boundary and nothing else."
     },
     {
       "fixture": "fixtures/cgt-compact-clock-unsafe-integer.json",
