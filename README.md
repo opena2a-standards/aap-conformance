@@ -22,6 +22,8 @@ pip install -r verifiers/python/requirements.txt
 python3 verifiers/python/verify.py fixtures
 ```
 
+The suite is verified on Node.js 22 and Python 3.12, the versions CI runs it on.
+
 A passing run prints an entry per fixture, then a summary line (first entry
 shown; the two verifiers print the same lines). `PASS` says the verifier's
 verdict is the one the fixture expects, and the first fixture is one a
