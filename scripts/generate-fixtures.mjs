@@ -1296,7 +1296,8 @@ function expiredFixture(name, validName, exp, doc) {
   const valid = fixtures.find(([n]) => n === validName)?.[1];
   if (valid === undefined) throw new Error(`${name}: no fixture ${validName} to take the token from`);
   if (valid.expected.verifyResult !== "ACCEPT") throw new Error(`${name}: ${validName} is not a valid fixture`);
-  const claims = JSON.parse(Buffer.from(valid.token.split(".")[1], "base64url").toString("utf8"));
+  const payload = valid.tokenForm === "general" ? valid.tokenGeneral.payload : valid.token.split(".")[1];
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   if (claims.exp !== exp) throw new Error(`${name}: the token of ${validName} does not expire at ${exp}`);
   // The valid fixture's members in their order; the five that differ replaced.
   const { $schema, name: validFixtureName, ...members } = valid;
@@ -1323,6 +1324,34 @@ expiredFixture("bac-compact-expired", "bac-compact-valid", BAC_EXP, {
   spec: [
     ref("§6.4 Claim Set"),
     ref("§6.1 Purpose (60-second TTL)"),
+    AAP_TOKENS_ARE_JWTS,
+    RFC7519_EXP,
+  ],
+});
+
+// --- expired CGT in JWS General JSON and in hybrid form --------------------------
+// cgt-compact-expired pins the clock passing exp for a compact CGT. These two
+// pin it for the other two forms a CGT takes (§9.4), so a verifier that checks
+// exp on its compact path only does not pass the set. They are made as the
+// expired DA and BAC above are: the valid fixture of the form, the clock one
+// second past exp.
+expiredFixture("cgt-general-expired", "cgt-general-valid", CGT_EXP, {
+  description: `Identical to cgt-general-valid (the spec repo's cgt-v1.general.json; exp = iat + 300 = ${CGT_EXP}) in payload, protected headers and signatures; only the pinned verifier clock differs: ${CGT_EXP + 1}, one second past exp, the clock of cgt-compact-expired. The JWS General JSON form (§9.4) carries the §4.2 claim set, whose iat/exp are the validity window whatever the form, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. A verifier that checks exp only on its compact path accepts it. Both declared Ed25519 signatures ARE valid; expiry is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+  spec: [
+    ref("§9.4 Multi-Signature Form"),
+    ref("§4.2 Token Structure (iat/exp: the validity window)"),
+    ref("§4.3 TTL Tiers"),
+    AAP_TOKENS_ARE_JWTS,
+    RFC7519_EXP,
+  ],
+});
+
+expiredFixture("cgt-hybrid-general-expired", "cgt-hybrid-general-valid", CGT_EXP, {
+  description: `Identical to cgt-hybrid-general-valid (the spec repo's cgt-v1.hybrid.general.json; exp = iat + 300 = ${CGT_EXP}) in payload, protected headers and signatures; only the pinned verifier clock differs: ${CGT_EXP + 1}, one second past exp, the clock of cgt-compact-expired. The hybrid form (§9.4, §8.2) carries the §4.2 claim set, whose iat/exp are the validity window whatever the form, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. A verifier that checks exp only on its compact path accepts it. The Ed25519 and the ML-DSA-65 signature ARE both valid and both suite families the path policy requires are present; expiry is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+  spec: [
+    ref("§9.4 Multi-Signature Form (hybrid profile)"),
+    ref("§4.2 Token Structure (iat/exp: the validity window)"),
+    ref("§4.3 TTL Tiers"),
     AAP_TOKENS_ARE_JWTS,
     RFC7519_EXP,
   ],
