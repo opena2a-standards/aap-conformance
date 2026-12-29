@@ -1,0 +1,53 @@
+{
+  "$schema": "https://aap.opena2a.org/schemas/fixture-v1.json",
+  "name": "aap-v1/cgt-compact-payload-reserialized",
+  "description": "The valid CGT (examples/tokens/cgt-v1.jwt) with its payload segment replaced: the protected header and signature segments are the valid token's, byte for byte, and the payload segment is the base64url of the same §4.2 claim set written again, indented by two spaces with its members in the same order. The payload parses to the same JSON value as the valid token's; only its bytes differ. A verifier operates on the transmitted base64url segments (§9.1), and RFC 7515 §5.2 has the signature validated against the JWS Signing Input, which is made of the segments as received: the valid signature was made over the compact bytes and does not verify over these. A verifier that parses the payload, serializes the value again and verifies over its own bytes computes the signed bytes exactly (JSON.stringify(JSON.parse(payload)) is the valid token's payload) and accepts bytes nobody signed. The claims are schema-valid and unexpired, and the key set and the clock are those of cgt-compact-valid; the re-serialized payload is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  "fixtureType": "cgt",
+  "tokenForm": "compact",
+  "spec": [
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§9.3 Compact Serialization"
+    },
+    {
+      "id": "RFC 7515",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+      "section": "§5.2 Message Signature or MAC Validation (the signature is validated against the JWS Signing Input, the received segments)"
+    },
+    {
+      "id": "RFC 8032",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+      "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+    }
+  ],
+  "verifierState": {
+    "clockNumericDate": 1780315230,
+    "keys": [
+      {
+        "kid": "broker-key-1",
+        "publicJwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+          "kid": "broker-key-1",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "verifyResult": "REJECT",
+    "rejectCategory": "BAD_SIGNATURE",
+    "reasonContains": "signature"
+  },
+  "schemaValid": true,
+  "headerSchemaValid": true,
+  "token": "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6ImJyb2tlci1rZXktMSJ9.ewogICJpc3MiOiAiaHR0cHM6Ly9icm9rZXIuYWNtZS5leGFtcGxlIiwKICAic3ViIjogImRpZDpvcGVuYTJhOmFnZW50OmFjbWUvb3JkZXJzLXJlYWRlciIsCiAgImF1ZCI6ICJodHRwczovL2FwaS5vcmRlcnMuaW50ZXJuYWwiLAogICJzY29wZSI6ICJvcmRlcnMucmVhZCIsCiAgInRydXN0X2NsYXNzIjogIm9yZGVyczpyZWFkIiwKICAiaXNzdWVyX2NoYWluIjogWwogICAgImRpZDpvcGVuYTJhOmF1dGhvcml0eTpvcGVuYTJhLm9yZyIKICBdLAogICJ0cnVzdF9sZXZlbCI6IDQsCiAgImlhdCI6IDE3ODAzMTUyMDAsCiAgImV4cCI6IDE3ODAzMTU1MDAsCiAgImp0aSI6ICI5ZjhlN2Q2YzViNGEzOTI4MTcwNmY1ZTRkM2MyYjFhMCIKfQ.7zmUIjgHLztQBSxtz38bKM5_lvta8WshMA_e6zRdW4_MhUb7fw1A5dAQMAWOJUKZklBFmdJf_vfoL0_0B-eJBA"
+}

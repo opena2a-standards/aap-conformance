@@ -1035,6 +1035,84 @@ fixture("cgt-compact-segment-not-base64url", {
   })(),
 });
 
+// The two re-serialization rejects: a token whose signed bytes were parsed and
+// written again, under the signature made over the original bytes. Each is the
+// valid CGT with one segment replaced, the payload in the first and the
+// protected header in the second; the other two segments, the key set and the
+// clock are the valid fixture's. Neither is signed here: the signature is the
+// valid one, and it is the bytes it no longer covers that are the defect. The
+// category is the one cgt-compact-bad-signature pins for a signature that does
+// not verify over the received bytes.
+const RFC7515_SIGNING_INPUT = {
+  id: "RFC 7515",
+  ref: "https://datatracker.ietf.org/doc/html/rfc7515",
+  section: "§5.2 Message Signature or MAC Validation (the signature is validated against the JWS Signing Input, the received segments)",
+};
+
+/** CGT_TOKEN with the JSON of one segment (0 the protected header, 1 the
+ *  payload) written again, indented by two spaces with its members in the same
+ *  order, and the other two segments kept byte for byte. */
+function reserializedCgt(index) {
+  const segments = CGT_TOKEN.split(".");
+  const signedJson = Buffer.from(segments[index], "base64url").toString("utf8");
+  const json = JSON.stringify(JSON.parse(signedJson), null, 2);
+  // Other bytes, the same value: written compactly again, with the members in
+  // the order they have here, it is the signed JSON byte for byte, which is
+  // what a verifier that parses and serializes before it verifies computes.
+  if (json === signedJson || JSON.stringify(JSON.parse(json)) !== signedJson) {
+    throw new Error("reserialized fixture: the segment is not the signed JSON value in other bytes");
+  }
+  const received = segments.map((segment, i) => (i === index ? b64url(json) : segment));
+  if (received.filter((segment, i) => segment !== segments[i]).length !== 1 || !B64URL_SEGMENT.test(received[index])) {
+    throw new Error("reserialized fixture: more or less than one base64url segment differs from the valid CGT");
+  }
+  const sig = Buffer.from(segments[2], "base64url");
+  if (!verifyRaw("broker-key-1", `${segments[0]}.${segments[1]}`, sig)) {
+    throw new Error("reserialized fixture: the valid CGT's signature does not verify over its own bytes");
+  }
+  if (verifyRaw("broker-key-1", `${received[0]}.${received[1]}`, sig)) {
+    throw new Error("reserialized fixture unexpectedly verifies");
+  }
+  return received.join(".");
+}
+
+fixture("cgt-compact-payload-reserialized", {
+  description:
+    "The valid CGT (examples/tokens/cgt-v1.jwt) with its payload segment replaced: the protected header and signature segments are the valid token's, byte for byte, and the payload segment is the base64url of the same §4.2 claim set written again, indented by two spaces with its members in the same order. The payload parses to the same JSON value as the valid token's; only its bytes differ. A verifier operates on the transmitted base64url segments (§9.1), and RFC 7515 §5.2 has the signature validated against the JWS Signing Input, which is made of the segments as received: the valid signature was made over the compact bytes and does not verify over these. A verifier that parses the payload, serializes the value again and verifies over its own bytes computes the signed bytes exactly (JSON.stringify(JSON.parse(payload)) is the valid token's payload) and accepts bytes nobody signed. The claims are schema-valid and unexpired, and the key set and the clock are those of cgt-compact-valid; the re-serialized payload is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [
+    ref("§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"),
+    ref("§9.3 Compact Serialization"),
+    RFC7515_SIGNING_INPUT,
+    RFC8032,
+  ],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: reserializedCgt(1),
+});
+
+fixture("cgt-compact-header-reserialized", {
+  description:
+    "The valid CGT (examples/tokens/cgt-v1.jwt) with its protected header segment replaced: the payload and signature segments are the valid token's, byte for byte, and the header segment is the base64url of the same protected header written again, indented by two spaces with its members in the same order (alg EdDSA, typ JWT, kid broker-key-1). The header parses to the same JSON value as the valid token's, with no duplicate member and no member outside the closed v1 header (§9.2); only its bytes differ. A verifier operates on the transmitted base64url segments (§9.1), and RFC 7515 §5.2 has the signature validated against the JWS Signing Input, which is made of the segments as received: the valid signature was made over the compact header bytes and does not verify over these. A verifier that parses the protected header, serializes the value again and verifies over its own bytes computes the signed bytes exactly (JSON.stringify(JSON.parse(header)) is the valid token's header) and accepts bytes nobody signed. The header is schema-valid, with a registered alg and a kid the key set holds, the claims are schema-valid and unexpired, and the key set and the clock are those of cgt-compact-valid; the re-serialized header is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE.",
+  fixtureType: "cgt",
+  tokenForm: "compact",
+  spec: [
+    ref("§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"),
+    ref("§9.2 Protected Header"),
+    ref("§9.3 Compact Serialization"),
+    RFC7515_SIGNING_INPUT,
+    RFC8032,
+  ],
+  verifierState: state(["broker-key-1"]),
+  expected: { verifyResult: "REJECT", rejectCategory: "BAD_SIGNATURE", reasonContains: "signature" },
+  schemaValid: true,
+  headerSchemaValid: true,
+  token: reserializedCgt(0),
+});
+
 fixture("cgt-compact-expired", {
   description:
     "Byte-identical to cgt-compact-valid (the spec repo's cgt-v1.jwt; exp = iat + 300); only the pinned verifier clock differs — one second past exp. The signature IS valid; expiry is the sole defect. Verifier MUST REJECT with EXPIRED.",

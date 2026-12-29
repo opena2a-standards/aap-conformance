@@ -833,6 +833,42 @@
       "description": "The spec repo's generated 0.5 CGT (examples/tokens/cgt-v1.fgc.jwt, AAP-SPEC §4.7): the §4.2 claim set plus authorization_details (one data entry, one budget entry, registry-URI types), aap_crit naming both mandatory-to-understand claims, and cnf bound by RFC 7638 thumbprint (jkt) to the presenter test key agent-key-1. The presentation carries agent-key-1's signed-challenge proof, so the presenter binding of §4.6 holds. Verifier MUST ACCEPT."
     },
     {
+      "fixture": "fixtures/cgt-compact-header-reserialized.json",
+      "name": "aap-v1/cgt-compact-header-reserialized",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.2 Protected Header"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§5.2 Message Signature or MAC Validation (the signature is validated against the JWS Signing Input, the received segments)"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "REJECT[BAD_SIGNATURE]",
+      "description": "The valid CGT (examples/tokens/cgt-v1.jwt) with its protected header segment replaced: the payload and signature segments are the valid token's, byte for byte, and the header segment is the base64url of the same protected header written again, indented by two spaces with its members in the same order (alg EdDSA, typ JWT, kid broker-key-1). The header parses to the same JSON value as the valid token's, with no duplicate member and no member outside the closed v1 header (§9.2); only its bytes differ. A verifier operates on the transmitted base64url segments (§9.1), and RFC 7515 §5.2 has the signature validated against the JWS Signing Input, which is made of the segments as received: the valid signature was made over the compact header bytes and does not verify over these. A verifier that parses the protected header, serializes the value again and verifies over its own bytes computes the signed bytes exactly (JSON.stringify(JSON.parse(header)) is the valid token's header) and accepts bytes nobody signed. The header is schema-valid, with a registered alg and a kid the key set holds, the claims are schema-valid and unexpired, and the key set and the clock are those of cgt-compact-valid; the re-serialized header is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
+    },
+    {
       "fixture": "fixtures/cgt-compact-jti-uppercase.json",
       "name": "aap-v1/cgt-compact-jti-uppercase",
       "fixtureType": "cgt",
@@ -889,6 +925,37 @@
       ],
       "expected": "REJECT[CLAIM_SCHEMA]",
       "description": "A CGT missing the REQUIRED trust_class claim (§4.2). Everything else is valid, including the signature. Verifier MUST REJECT with CLAIM_SCHEMA."
+    },
+    {
+      "fixture": "fixtures/cgt-compact-payload-reserialized.json",
+      "name": "aap-v1/cgt-compact-payload-reserialized",
+      "fixtureType": "cgt",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.1 Canonical Form (a verifier operates on the transmitted base64url segments)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.3 Compact Serialization"
+        },
+        {
+          "id": "RFC 7515",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7515",
+          "section": "§5.2 Message Signature or MAC Validation (the signature is validated against the JWS Signing Input, the received segments)"
+        },
+        {
+          "id": "RFC 8032",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc8032",
+          "section": "Ed25519 (published test-key seeds in vectors/test-keys.json)"
+        }
+      ],
+      "expected": "REJECT[BAD_SIGNATURE]",
+      "description": "The valid CGT (examples/tokens/cgt-v1.jwt) with its payload segment replaced: the protected header and signature segments are the valid token's, byte for byte, and the payload segment is the base64url of the same §4.2 claim set written again, indented by two spaces with its members in the same order. The payload parses to the same JSON value as the valid token's; only its bytes differ. A verifier operates on the transmitted base64url segments (§9.1), and RFC 7515 §5.2 has the signature validated against the JWS Signing Input, which is made of the segments as received: the valid signature was made over the compact bytes and does not verify over these. A verifier that parses the payload, serializes the value again and verifies over its own bytes computes the signed bytes exactly (JSON.stringify(JSON.parse(payload)) is the valid token's payload) and accepts bytes nobody signed. The claims are schema-valid and unexpired, and the key set and the clock are those of cgt-compact-valid; the re-serialized payload is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
     },
     {
       "fixture": "fixtures/cgt-compact-replayed-presentations-zero-fraction.json",
