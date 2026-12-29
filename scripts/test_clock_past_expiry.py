@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests that both reference verifiers reject every valid fixture that carries exp once the clock is far past it.
 
-The fixture set pins an expired token only for CGT tokens in the compact form
-(cgt-compact-expired.json and cgt-compact-expired-clock-zero-fraction.json).
+The fixture set pins an expired token for some token types and forms, a file
+each (cgt-compact-expired.json, cgt-general-expired.json and the like).
 These tests hold the same for every token type and form the set carries: for
 each file in fixtures/ that expects ACCEPT and whose token payload carries an
 exp claim they write one copy to a temporary folder in which only

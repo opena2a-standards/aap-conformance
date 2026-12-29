@@ -1338,6 +1338,42 @@
       "description": "The spec repo's current multi-signature CGT example (examples/tokens/cgt-v1.general.json at claimSchemaRef): the claim set of cgt-general-valid with trust_class acme.com/orders:read, as JWS General JSON Serialization with two Ed25519 entries (broker-key-1, broker-key-2). Both declared entries verify. Verifier MUST ACCEPT."
     },
     {
+      "fixture": "fixtures/cgt-general-expired.json",
+      "name": "aap-v1/cgt-general-expired",
+      "fixtureType": "cgt",
+      "tokenForm": "general",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.4 Multi-Signature Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Identical to cgt-general-valid (the spec repo's cgt-v1.general.json; exp = iat + 300 = 1780315500) in payload, protected headers and signatures; only the pinned verifier clock differs: 1780315501, one second past exp, the clock of cgt-compact-expired. The JWS General JSON form (§9.4) carries the §4.2 claim set, whose iat/exp are the validity window whatever the form, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. A verifier that checks exp only on its compact path accepts it. Both declared Ed25519 signatures ARE valid; expiry is the sole defect. Verifier MUST REJECT with EXPIRED."
+    },
+    {
       "fixture": "fixtures/cgt-general-one-bad-signature.json",
       "name": "aap-v1/cgt-general-one-bad-signature",
       "fixtureType": "cgt",
@@ -1460,6 +1496,42 @@
       ],
       "expected": "ACCEPT",
       "description": "The spec repo's current hybrid CGT example (examples/tokens/cgt-v1.hybrid.general.json at claimSchemaRef): the claim set of cgt-hybrid-general-valid with trust_class acme.com/orders:read, with one Ed25519 entry (broker-key-1) and one ML-DSA-65 entry (broker-pqc-1) over the same payload. Both declared entries verify and both suite families the path policy requires are present. Verifier MUST ACCEPT."
+    },
+    {
+      "fixture": "fixtures/cgt-hybrid-general-expired.json",
+      "name": "aap-v1/cgt-hybrid-general-expired",
+      "fixtureType": "cgt",
+      "tokenForm": "general",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9.4 Multi-Signature Form (hybrid profile)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.3 TTL Tiers"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Identical to cgt-hybrid-general-valid (the spec repo's cgt-v1.hybrid.general.json; exp = iat + 300 = 1780315500) in payload, protected headers and signatures; only the pinned verifier clock differs: 1780315501, one second past exp, the clock of cgt-compact-expired. The hybrid form (§9.4, §8.2) carries the §4.2 claim set, whose iat/exp are the validity window whatever the form, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. A verifier that checks exp only on its compact path accepts it. The Ed25519 and the ML-DSA-65 signature ARE both valid and both suite families the path policy requires are present; expiry is the sole defect. Verifier MUST REJECT with EXPIRED."
     },
     {
       "fixture": "fixtures/cgt-hybrid-general-valid.json",
