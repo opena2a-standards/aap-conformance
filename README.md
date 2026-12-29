@@ -10,7 +10,10 @@ The AAP version the suite covers is the `spec.version` field of
 
 Two SDK-independent reference verifiers (Node and Python) walk the fixture
 set and report PASS or FAIL per vector. Fixture bytes are pinned in
-[`MANIFEST.sha256`](./MANIFEST.sha256).
+[`MANIFEST.sha256`](./MANIFEST.sha256);
+[`.gitattributes`](./.gitattributes) switches Git's line-ending conversion
+off for the pinned files, so a checkout made with `core.autocrlf` on still
+has the bytes the manifest records.
 
 Run it:
 

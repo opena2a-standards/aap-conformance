@@ -53,6 +53,7 @@ too, so a key added only in this repository fails CI.
 | File | When it changes | How | Held by |
 |---|---|---|---|
 | `MANIFEST.sha256` | any fixture's bytes change, or a fixture is added or removed | written by `scripts/generate-fixtures.mjs` | `scripts/test_manifest_pins.py` |
+| `.gitattributes` | the manifest lists a path outside `fixtures/` and `schemas/vendor/` that no line covers | by hand: a line with the path or a pattern that matches it, and `-text` | `scripts/test_fixture_line_endings.py` |
 | `conformance.json` | a fixture is added or removed, or its `name`, `fixtureType`, `tokenForm`, `spec`, `expected` outcome or `description` changes | run `python3 scripts/conformance_profile.py` | `scripts/test_conformance_profile.py` |
 | `docs/scope.md` | a fixture is added, removed or renamed | by hand: exactly one row per fixture in the table under "What this suite verifies:", with the fixture's path in backticks | `scripts/test_conformance_profile.py` |
 | `README.md` | the number of fixtures changes | by hand: both counts in the sample run's `summary:` line | `scripts/test_conformance_profile.py`, `scripts/test_readme_run_capture.py` |
