@@ -1,0 +1,53 @@
+{
+  "$schema": "https://aap.opena2a.org/schemas/fixture-v1.json",
+  "name": "aap-v1/bac-compact-expired",
+  "description": "Byte-identical to bac-compact-valid (the spec repo's bac-v1.jwt; exp = iat + 60 = 1780315260); only the pinned verifier clock differs: 1780315261, one second past exp. A BAC is a JWT (§9) whose §6.4 claim set carries iat and exp, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the BAC is expired. Its validity window is the 60 seconds §6.1 allows, so this is not the TTL_WINDOW defect of bac-compact-ttl-exceeded, a window longer than 60 seconds judged at a clock inside it. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.",
+  "fixtureType": "bac",
+  "tokenForm": "compact",
+  "spec": [
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§6.4 Claim Set"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§6.1 Purpose (60-second TTL)"
+    },
+    {
+      "id": "AAP",
+      "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+      "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+    },
+    {
+      "id": "RFC 7519",
+      "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+      "section": "§4.1.4 (exp)"
+    }
+  ],
+  "verifierState": {
+    "clockNumericDate": 1780315261,
+    "keys": [
+      {
+        "kid": "registry-key-1",
+        "publicJwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "TtqNIzIHZVLkAhWGW4qpfZJodw1rrdmNIbWaxHQSUVs",
+          "kid": "registry-key-1",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "verifyResult": "REJECT",
+    "rejectCategory": "EXPIRED",
+    "reasonContains": "expired"
+  },
+  "schemaValid": true,
+  "headerSchemaValid": true,
+  "token": "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6InJlZ2lzdHJ5LWtleS0xIn0.eyJpc3MiOiJkaWQ6b3BlbmEyYTphdXRob3JpdHk6b3BlbmEyYS5vcmciLCJzdWIiOiJkaWQ6b3BlbmEyYTphZ2VudDphY21lL29yZGVycy1yZWFkZXIiLCJiYWNfbGV2ZWwiOjMsImF0eF9yZWZlcmVuY2UiOiJzaGEyNTY6MjA1Mjg3OWRkYTE1YjFjYTVlNjAzMTllMzQ3N2E0MDA4NDEyYmZmZGFmM2MzNTY2YzY1ODc5NWE0OGNhYjhmZCIsImJpbmFyeV9oYXNoIjoic2hhMjU2OjQ3OWJkMjhhNTVlM2EzZWIyMGI5ZjViNDgyMDIzMThkNWRlOWQwZGJlYTllNmRmMjBiMmVlN2ZmOTVhNGMxMzUiLCJkcmlmdF9zY29yZSI6MC4wNCwiYW5vbWFseV9zdGF0ZSI6Im5vbWluYWwiLCJpbnRlbnRfdmVyaWZpZWQiOnRydWUsImlhdCI6MTc4MDMxNTIwMCwiZXhwIjoxNzgwMzE1MjYwLCJqdGkiOiI3ZTZmNWE0YjNjMmQxZTBmOWE4YjdjNmQ1ZTRmM2EyYiJ9.hqY6KA-OWfh8r7nA98fK5G30iYli7WJSXGiwSoi938y6JA_2D6T0FSVKElxc_js2322uKOT_oJ9UPe2-VbJOBA"
+}

@@ -178,6 +178,37 @@
       "description": "The valid BAC's protected header and §6.4 claim set, byte for byte (examples/tokens/bac-v1.jwt), with a header declaring kid registry-key-1, but the signature was produced by broker-key-1. The claims are schema-valid and unexpired, with the 60-second validity window of §6.1; the signature is the sole defect. Verifier MUST REJECT with BAD_SIGNATURE."
     },
     {
+      "fixture": "fixtures/bac-compact-expired.json",
+      "name": "aap-v1/bac-compact-expired",
+      "fixtureType": "bac",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§6.4 Claim Set"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§6.1 Purpose (60-second TTL)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Byte-identical to bac-compact-valid (the spec repo's bac-v1.jwt; exp = iat + 60 = 1780315260); only the pinned verifier clock differs: 1780315261, one second past exp. A BAC is a JWT (§9) whose §6.4 claim set carries iat and exp, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the BAC is expired. Its validity window is the 60 seconds §6.1 allows, so this is not the TTL_WINDOW defect of bac-compact-ttl-exceeded, a window longer than 60 seconds judged at a clock inside it. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED."
+    },
+    {
       "fixture": "fixtures/bac-compact-l3-missing-drift-score.json",
       "name": "aap-v1/bac-compact-l3-missing-drift-score",
       "fixtureType": "bac",
@@ -1843,6 +1874,37 @@
       ],
       "expected": "ACCEPT",
       "description": "The spec repo's current DA example (examples/tokens/da-v1.jwt at claimSchemaRef): the §5.3 claim set of da-compact-valid with trust_class acme.com/orders:read. The delegation context carries the current CGT example as the delegator token, whose trust_class is the same domain-prefixed capability, so the DA trust_class equals its delegator's. Verifier MUST ACCEPT."
+    },
+    {
+      "fixture": "fixtures/da-compact-expired.json",
+      "name": "aap-v1/da-compact-expired",
+      "fixtureType": "da",
+      "tokenForm": "compact",
+      "level": "MUST",
+      "specRefs": [
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§5.3 Assertion Form"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§4.2 Token Structure (iat/exp: the validity window)"
+        },
+        {
+          "id": "AAP",
+          "ref": "https://github.com/opena2a-standards/agent-authorization-protocol/blob/main/AAP-SPEC.md",
+          "section": "§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)"
+        },
+        {
+          "id": "RFC 7519",
+          "ref": "https://datatracker.ietf.org/doc/html/rfc7519",
+          "section": "§4.1.4 (exp)"
+        }
+      ],
+      "expected": "REJECT[EXPIRED]",
+      "description": "Byte-identical to da-compact-valid (the spec repo's da-v1.jwt; exp = iat + 300 = 1780315500), with the delegator's CGT that fixture carries; only the pinned verifier clock differs: 1780315501, one second past the DA's exp. A DA is a JWT (§9) that carries the CGT claim set (§5.3), whose iat/exp are the token's validity window (§4.2), and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the DA is expired. The delegator's CGT has the same exp, so it is past its exp at this clock too; what is pinned is the DA's own expiry, the exp both reference verifiers compare the clock with. The signatures of the DA and of the delegator's CGT ARE valid and the DA is within the delegator's grant; the clock is the sole defect. Verifier MUST REJECT with EXPIRED."
     },
     {
       "fixture": "fixtures/da-compact-fgc-domain-trust-class-valid.json",
