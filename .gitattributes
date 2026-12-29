@@ -1,0 +1,11 @@
+# Git must not convert line endings in the files whose bytes are pinned by
+# MANIFEST.sha256 or compared byte for byte. With conversion on
+# (core.autocrlf, common on Windows) a checkout would otherwise hold CRLF where
+# LF was committed, and the digests would no longer match. `-text` switches
+# conversion off in both directions, on checkout and on commit.
+# scripts/test_fixture_line_endings.py holds every path the manifest lists,
+# and the manifest itself, to a line here.
+fixtures/** -text
+vectors/test-keys.json -text
+schemas/vendor/** -text
+MANIFEST.sha256 -text
