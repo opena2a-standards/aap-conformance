@@ -82,6 +82,17 @@ The shape of a fixture file (its members, their types and the two forms of
 [`schemas/fixture.schema.json`](../schemas/fixture.schema.json), which every
 fixture in `fixtures/` validates against.
 
+A fixture's file name agrees with what the file holds in two ways, so you
+can select fixtures by name. The part of the name before the first hyphen
+is the token type, `ait`, `cgt`, `da` or `bac`, and equals the file's
+`fixtureType`: the files named `da-*.json` are the fixtures for a DA
+verifier. And every file whose name ends in `-valid.json` expects `ACCEPT`.
+The second rule runs one way only: a fixture that expects `ACCEPT` can have
+another ending, so `*-valid.json` selects only must-accept fixtures but not
+necessarily all of them, and `expected` gives the whole must-accept set.
+`scripts/test_fixture_names.py` holds every file in `fixtures/` to both
+rules.
+
 A CGT or DA `trust_class` is an ATX capability in one of two forms, and a
 conforming verifier accepts both: the AIP §4.1 capability grammar, a
 namespace optionally prefixed with the defining organization's domain, then
