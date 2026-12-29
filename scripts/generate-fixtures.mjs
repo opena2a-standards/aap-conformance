@@ -121,6 +121,10 @@ const CLOCK = IAT + 30;
 const CGT_EXP = IAT + 300;
 // One second past the CGT exp.
 const CLOCK_PAST_CGT_EXP = CGT_EXP + 1;
+// The exp of the DA (daClaims): the 300-second window of its delegator's CGT.
+const DA_EXP = IAT + 300;
+// The exp of the BAC (bacClaims): iat plus the 60-second window of §6.1.
+const BAC_EXP = IAT + 60;
 // -(2^53): the first integer below the safe-integer range, ±(2^53 - 1), that a
 // verifier clock must lie in. It is below every token's exp, so a verifier
 // that skips the range check does not find the token expired and accepts it;
@@ -303,7 +307,7 @@ const daClaims = (overrides = {}) => ({
   max_depth: 1,
   delegator_atx: ATX_REFERENCE,
   iat: IAT,
-  exp: IAT + 300,
+  exp: DA_EXP,
   jti: JTI.da,
   ...overrides,
 });
@@ -318,7 +322,7 @@ const bacClaims = (overrides = {}) => ({
   anomaly_state: "nominal",
   intent_verified: true,
   iat: IAT,
-  exp: IAT + 60,
+  exp: BAC_EXP,
   jti: JTI.bac,
   ...overrides,
 });
@@ -1275,6 +1279,54 @@ expiryBoundaryFixture(
   EXPIRED_AT_BOUNDARY,
   `${CGT_EXP + 1}, one second past exp, the clock of cgt-compact-expired. RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the token is expired. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.`,
 );
+
+// --- expired DA and BAC ---------------------------------------------------------
+// cgt-compact-expired pins the clock passing exp for a CGT. These two pin it
+// for the other two kinds whose valid compact fixture this set reuses with a
+// clock of its own: each is the valid fixture of its kind (da-compact-valid,
+// bac-compact-valid) with every member but the name, the description, the
+// spec references, the clock and the expected outcome unchanged, and the
+// clock one second past the exp its token carries. da-compact-outlives-delegator
+// and bac-compact-ttl-exceeded bound the length of a token's validity window
+// at a clock inside it; neither moves the clock past exp. There is no expired
+// AIT here: that kind is left for a fixture of its own.
+const AAP_TOKENS_ARE_JWTS = ref("§9 Token Serialization and Signing (AAP tokens are JWTs, RFC 7519)");
+
+function expiredFixture(name, validName, exp, doc) {
+  const valid = fixtures.find(([n]) => n === validName)?.[1];
+  if (valid === undefined) throw new Error(`${name}: no fixture ${validName} to take the token from`);
+  if (valid.expected.verifyResult !== "ACCEPT") throw new Error(`${name}: ${validName} is not a valid fixture`);
+  const claims = JSON.parse(Buffer.from(valid.token.split(".")[1], "base64url").toString("utf8"));
+  if (claims.exp !== exp) throw new Error(`${name}: the token of ${validName} does not expire at ${exp}`);
+  // The valid fixture's members in their order; the five that differ replaced.
+  const { $schema, name: validFixtureName, ...members } = valid;
+  fixture(name, {
+    ...members,
+    ...doc,
+    verifierState: { ...valid.verifierState, clockNumericDate: exp + 1 },
+    expected: { verifyResult: "REJECT", rejectCategory: "EXPIRED", reasonContains: "expired" },
+  });
+}
+
+expiredFixture("da-compact-expired", "da-compact-valid", DA_EXP, {
+  description: `Byte-identical to da-compact-valid (the spec repo's da-v1.jwt; exp = iat + 300 = ${DA_EXP}), with the delegator's CGT that fixture carries; only the pinned verifier clock differs: ${DA_EXP + 1}, one second past the DA's exp. A DA is a JWT (§9) that carries the CGT claim set (§5.3), whose iat/exp are the token's validity window (§4.2), and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the DA is expired. The delegator's CGT has the same exp, so it is past its exp at this clock too; what is pinned is the DA's own expiry, the exp both reference verifiers compare the clock with. The signatures of the DA and of the delegator's CGT ARE valid and the DA is within the delegator's grant; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+  spec: [
+    ref("§5.3 Assertion Form"),
+    ref("§4.2 Token Structure (iat/exp: the validity window)"),
+    AAP_TOKENS_ARE_JWTS,
+    RFC7519_EXP,
+  ],
+});
+
+expiredFixture("bac-compact-expired", "bac-compact-valid", BAC_EXP, {
+  description: `Byte-identical to bac-compact-valid (the spec repo's bac-v1.jwt; exp = iat + 60 = ${BAC_EXP}); only the pinned verifier clock differs: ${BAC_EXP + 1}, one second past exp. A BAC is a JWT (§9) whose §6.4 claim set carries iat and exp, and RFC 7519 §4.1.4 makes exp the time on or after which the JWT MUST NOT be accepted: the BAC is expired. Its validity window is the 60 seconds §6.1 allows, so this is not the TTL_WINDOW defect of bac-compact-ttl-exceeded, a window longer than 60 seconds judged at a clock inside it. The signature IS valid; the clock is the sole defect. Verifier MUST REJECT with EXPIRED.`,
+  spec: [
+    ref("§6.4 Claim Set"),
+    ref("§6.1 Purpose (60-second TTL)"),
+    AAP_TOKENS_ARE_JWTS,
+    RFC7519_EXP,
+  ],
+});
 
 fixture("cgt-compact-missing-trust-class", {
   description:
