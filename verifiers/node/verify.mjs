@@ -1221,4 +1221,8 @@ function isEntryPoint() {
   }
 }
 
-if (isEntryPoint()) process.exit(main(process.argv.slice(2)));
+// The exit code is set and Node ends by itself once its output is written:
+// process.exit would end the process with output still queued for a pipe, and
+// a reader that is slow to start would get the first 64 KiB or so and nothing
+// after it.
+if (isEntryPoint()) process.exitCode = main(process.argv.slice(2));
