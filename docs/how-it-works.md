@@ -1,8 +1,8 @@
 # aap-conformance: how it works
 
-Why the reference verifiers are a Node and Python pair, and how a program
-calls the Node verifier or the Python verifier in-process. Back to the
-[README](../README.md).
+Why the reference verifiers are a Node and Python pair, what their exit codes
+and output streams say, and how a program calls the Node verifier or the
+Python verifier in-process. Back to the [README](../README.md).
 
 ## The reference verifiers
 
@@ -13,6 +13,33 @@ precedent, not the Go pair of atp-conformance): the AAP reference broker
 is TypeScript, so the Node verifier exercises the same `node:crypto` JOSE
 primitives the reference mints with, and the Python verifier mirrors the
 spec repo's fixture generator from the verification side.
+
+## Exit codes and piped output
+
+Both command lines, `node verifiers/node/verify.mjs <path>` and
+`python3 verifiers/python/verify.py <path>`, give the same exit code and use
+the same streams:
+
+| Case | Exit code | Standard output | Standard error |
+| --- | --- | --- | --- |
+| Every fixture passes | 0 | entries and summary line | empty |
+| At least one entry is `FAIL` | 1 | entries and summary line | empty |
+| The path does not exist | 2 | empty | error message |
+| Every fixture passes, output piped to a reader that has closed | 0 | not read | empty |
+| At least one entry is `FAIL`, output piped to a reader that has closed | 1 | not read | empty |
+
+`PASS` and `FAIL` entries both go to standard output, so a CI step reads the
+verdict from the exit code, not from whether standard error is empty. A reader
+that closes early, such as `head`, does not change the verifier's exit code,
+and a slow reader that reads to the end gets all the output.
+
+A shell reports the exit code of the last command of a pipe, which is not the
+verifier's. In bash, `set -o pipefail` lets the verifier's failure through:
+
+```bash
+set -o pipefail
+node verifiers/node/verify.mjs fixtures | head -3
+```
 
 ## Calling the Node verifier from code
 
