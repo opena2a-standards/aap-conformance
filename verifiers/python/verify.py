@@ -85,6 +85,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -1125,6 +1126,34 @@ def pinned_verdict(fixture: Any) -> str | None:
     return upper if upper in ("ACCEPT", "REJECT") else None
 
 
+def _reader_gone() -> None:
+    """Points standard output at the null device once its reader has closed the pipe.
+
+    What is written from then on, and what is still buffered when the
+    interpreter ends, goes nowhere instead of raising BrokenPipeError again.
+    """
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(null, sys.stdout.fileno())
+        finally:
+            os.close(null)
+    except (OSError, ValueError):
+        pass
+
+
+def _say(text: str = "", end: str = "\n") -> None:
+    """Prints to standard output; a reader that closed the pipe (`| head -3`) is ignored.
+
+    The exit code is the verdict, so the run goes on over every fixture and
+    ends with it, without a traceback, whether or not anyone still reads.
+    """
+    try:
+        print(text, end=end)
+    except BrokenPipeError:
+        _reader_gone()
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         sys.stderr.write("usage: verify.py <fixture.json|dir>...\n")
@@ -1143,7 +1172,7 @@ def main(argv: list[str]) -> int:
         try:
             fixture = json.loads(p.read_text(encoding="utf-8"))
         except Exception as exc:
-            print(f"FAIL  {p}  (load error: {exc})")
+            _say(f"FAIL  {p}  (load error: {exc})")
             total_fail += 1
             continue
 
@@ -1152,14 +1181,14 @@ def main(argv: list[str]) -> int:
         verdict = pinned_verdict(fixture)
         if verdict is None:
             fixture_type = fixture.get("fixtureType") if isinstance(fixture, dict) else None
-            print(f"FAIL  {p}  [{'?' if fixture_type is None else fixture_type}]  ({NO_VERDICT})")
+            _say(f"FAIL  {p}  [{'?' if fixture_type is None else fixture_type}]  ({NO_VERDICT})")
             total_fail += 1
             continue
 
         try:
             got = verify_fixture(fixture)
         except Exception as exc:
-            print(f"FAIL  {p}  [{fixture.get('fixtureType', '?')}]  (verify error: {exc})")
+            _say(f"FAIL  {p}  [{fixture.get('fixtureType', '?')}]  (verify error: {exc})")
             total_fail += 1
             continue
         expected = fixture["expected"]
@@ -1177,18 +1206,25 @@ def main(argv: list[str]) -> int:
         else:
             total_fail += 1
 
-        print(f"{status}  {p}  [{fixture.get('fixtureType', '?')}]")
-        print(f"       expected: {expected['verifyResult']}", end="")
+        _say(f"{status}  {p}  [{fixture.get('fixtureType', '?')}]")
+        _say(f"       expected: {expected['verifyResult']}", end="")
         if expected.get("rejectCategory"):
-            print(f" [{expected['rejectCategory']}]")
+            _say(f" [{expected['rejectCategory']}]")
         else:
-            print()
-        print(f"       observed: {got}")
+            _say()
+        _say(f"       observed: {got}")
 
-    print()
-    print(f"summary: {total_pass} pass, {total_fail} fail ({total_pass + total_fail} fixtures)")
+    _say()
+    _say(f"summary: {total_pass} pass, {total_fail} fail ({total_pass + total_fail} fixtures)")
     return 0 if total_fail == 0 else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    exit_code = main(sys.argv)
+    # Flushed here, not as the interpreter ends: there a reader that has gone
+    # away would add "Exception ignored" to standard error and exit 120.
+    try:
+        sys.stdout.flush()
+    except BrokenPipeError:
+        _reader_gone()
+    sys.exit(exit_code)
