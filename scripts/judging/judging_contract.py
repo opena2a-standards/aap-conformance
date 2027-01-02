@@ -2,7 +2,7 @@
 """Judging contract of the two reference verifiers' CLIs.
 
 A fixture pins its verdict in `expected.verifyResult`, ACCEPT or REJECT
-(compared without case). One that carries neither pins nothing, so no result
+(compared exactly). One that carries neither pins nothing, so no result
 can meet it: both CLIs must report it as FAIL. Judging it as "not ACCEPT,
 therefore REJECT" would pass it whenever its token rejects, for any reason.
 
@@ -19,7 +19,8 @@ each cell names, and runs both CLIs on them. It has four classes of cell:
             J5  `expected` without verifyResult, its other members kept
             J6  verifyResult is not a string
             J7  verifyResult is empty or blank
-            J8  verifyResult is another word, or a verdict with more around it
+            J8  verifyResult is another word, a verdict in lower case, or a
+                verdict with more around it
             J9  the file is JSON but not an object
   M1      a fixture without a verdict between two sound ones: it alone is
           FAIL, and the fixtures around it are still judged
@@ -121,7 +122,8 @@ def cells() -> dict[str, tuple[str, list[File]]]:
         "J8": (
             "verifyResult is another word",
             on_both_tokens(
-                with_verdict, ["PASS", "FAIL", "REJECTED", "ACCEPTED", "REJECT ", " ACCEPT", "ACCEPT|REJECT"]
+                with_verdict,
+                ["PASS", "FAIL", "REJECTED", "ACCEPTED", "REJECT ", " ACCEPT", "ACCEPT|REJECT", "accept", "reject"],
             ),
         ),
         "J9": (
@@ -141,13 +143,12 @@ def cells() -> dict[str, tuple[str, list[File]]]:
         ),
         "C1": (
             "declared ACCEPT, token accepted",
-            [("0-upper", load(ACCEPTED), passes), ("1-lower", with_verdict(ACCEPTED, "accept"), passes)],
+            [("0-upper", load(ACCEPTED), passes)],
         ),
         "C2": (
             "declared REJECT, token rejected",
             [
                 ("0-upper", load(REJECTED), passes),
-                ("1-lower", with_verdict(REJECTED, "reject"), passes),
                 ("2-no-category", with_expected(REJECTED, {"verifyResult": "REJECT"}), passes),
             ],
         ),
