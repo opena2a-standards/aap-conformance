@@ -10,7 +10,10 @@ streams captured apart, and check that:
 
   - the first table has one row for each case of REPORT_CASES, and the second
     has the rows of UNREAD_CASES and no other, each naming the verifiers it
-    speaks for, so that each verifier is spoken for once in each case;
+    speaks for, so that each verifier is spoken for once in each case. A row
+    may speak for the Python verifier on some versions of Python only
+    (`Python before 3.14`, `Python 3.14 or later`); the rows of a case must
+    then speak for every version once;
   - for each row, each verifier it speaks for gives the exit code and leaves on
     each stream what the row says. A cell in backquotes is the one line the
     stream holds, with `<folder>` standing for the path the verifier was given;
@@ -25,6 +28,11 @@ in a temporary folder from copies of fixtures. The file that cannot be opened is
 a symbolic link to nothing, which no user can open. The folder that cannot be
 listed has its permissions taken away, which does not stop root, so its rows are
 skipped for root.
+
+The Python verifier runs on the interpreter that runs the tests, so a row that
+speaks for other versions of Python is skipped: one run holds the page on its
+own version, and the page is held on both sides of a version it names by a run
+on each, such as CI's on Python 3.12 and one on Python 3.14 or later.
 
 The tests need the Python verifier's dependencies
 (verifiers/python/requirements.txt) installed for the interpreter that runs
@@ -85,12 +93,42 @@ UNREAD = "ait-unread.json"
 ENTRY = re.compile(r"(PASS|FAIL)  (.+)  \[\w+\]\n       expected: .+\n       observed: .+\n")
 
 
+# The `Verifier` cell of a row that holds on some versions of Python only.
+VERSIONED = re.compile(r"Python (?:before (?P<before>\d+\.\d+)|(?P<since>\d+\.\d+) or later)")
+FIRST_VERSION = (0, 0)
+NO_VERSION = (sys.maxsize, 0)
+
+
+class Spoken(NamedTuple):
+    """A verifier a row speaks for, on the versions of its runtime from `since` up to, not including, `before`."""
+
+    verifier: str
+    since: tuple[int, ...] = FIRST_VERSION
+    before: tuple[int, ...] = NO_VERSION
+
+    def runs_here(self) -> bool:
+        """Whether the row speaks for this verifier as these tests run it."""
+        return self.verifier != "Python" or self.since <= sys.version_info[:2] < self.before
+
+
 class Row(NamedTuple):
     case: str
-    verifiers: list[str]
+    verifiers: list[Spoken]
     exit_code: str
     stdout: str
     stderr: str
+
+
+def spoken_for(cell: str) -> list[Spoken]:
+    """The verifiers the `Verifier` cell of a row names, with the versions it names for them."""
+    if cell == "both":
+        return [Spoken(verifier) for verifier in COMMANDS]
+    if cell in COMMANDS:
+        return [Spoken(cell)]
+    if versioned := VERSIONED.fullmatch(cell):
+        bound = tuple(int(part) for part in (versioned["before"] or versioned["since"]).split("."))
+        return [Spoken("Python", before=bound) if versioned["before"] else Spoken("Python", since=bound)]
+    raise AssertionError(f"the row speaks for {cell!r}, which is not a verifier")
 
 
 def section_of(page: str, heading: str) -> str:
@@ -206,12 +244,12 @@ class HowItWorksStreamsTest(unittest.TestCase):
         unread = section_of(page, UNREAD_HEADING)
         self.load_error = load_error_line(unread)
         self.report_rows = [
-            Row(case, list(COMMANDS), *cells)
+            Row(case, spoken_for("both"), *cells)
             for case, *cells in table_rows(section_of(page, REPORT_HEADING), REPORT_COLUMNS)
             if case in REPORT_CASES
         ]
         self.unread_rows = [
-            Row(case, list(COMMANDS) if verifier == "both" else [verifier], *cells)
+            Row(case, spoken_for(verifier), *cells)
             for case, verifier, *cells in table_rows(unread, UNREAD_COLUMNS)
         ]
 
@@ -223,6 +261,10 @@ class HowItWorksStreamsTest(unittest.TestCase):
             self.assertEqual(held, "")
         elif stated == "error message":
             self.assertRegex(held, r"\Aerror: .+\n\Z")
+        elif ending := re.fullmatch(r"traceback ending `([^`]+)`", stated):
+            last = ending[1].replace("<folder>", str(self.folders[folder])) + "\n"
+            self.assertTrue(held.startswith("Traceback (most recent call last):\n"), held)
+            self.assertEqual(held.splitlines(keepends=True)[-1], last)
         elif stated in ("entries and summary line", "entries, load error and summary line"):
             report = read_report(held, self.load_error)
             self.assertIsNotNone(report, f"not a whole report: {held!r}")
@@ -243,10 +285,13 @@ class HowItWorksStreamsTest(unittest.TestCase):
 
     def assert_rows_hold(self, rows: list[Row], cases: dict[str, str]) -> None:
         for row in rows:
-            for verifier in row.verifiers:
+            for spoken in row.verifiers:
+                verifier = spoken.verifier
                 with self.subTest(case=row.case, verifier=verifier):
                     if row.case == NOT_LISTED and os.geteuid() == 0:
                         self.skipTest("root lists a folder whatever its permissions")
+                    if not spoken.runs_here():
+                        self.skipTest("the row speaks for other versions of Python than the one that runs")
                     folder = cases[row.case]
                     run = self.runs[verifier, folder]
                     self.assertEqual(str(run.returncode), row.exit_code, run)
@@ -257,8 +302,24 @@ class HowItWorksStreamsTest(unittest.TestCase):
 
     def test_each_case_is_stated_once_for_each_verifier(self) -> None:
         for rows, cases in ((self.report_rows, REPORT_CASES), (self.unread_rows, UNREAD_CASES)):
-            stated = sorted((row.case, verifier) for row in rows for verifier in row.verifiers)
-            self.assertEqual(stated, sorted((case, verifier) for case in cases for verifier in COMMANDS))
+            self.assertEqual(sorted({row.case for row in rows}), sorted(cases))
+            for case in cases:
+                for verifier in COMMANDS:
+                    with self.subTest(case=case, verifier=verifier):
+                        spans = sorted(
+                            (spoken.since, spoken.before)
+                            for row in rows
+                            if row.case == case
+                            for spoken in row.verifiers
+                            if spoken.verifier == verifier
+                        )
+                        # Each row begins at the version the one before it ends at, so that
+                        # every version is spoken for once.
+                        self.assertEqual(
+                            [since for since, _ in spans],
+                            [FIRST_VERSION, *(before for _, before in spans[:-1])],
+                        )
+                        self.assertEqual(spans[-1][1], NO_VERSION)
 
     def test_passing_failing_and_missing_path_rows(self) -> None:
         self.assert_rows_hold(self.report_rows, REPORT_CASES)

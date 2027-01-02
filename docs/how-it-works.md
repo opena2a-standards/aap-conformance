@@ -53,7 +53,8 @@ something the verifier cannot read:
 | A fixture file is not JSON | both | 1 | entries, load error and summary line | empty |
 | The folder holds no `.json` file | both | 2 | empty | `no fixture *.json files found` |
 | The folder cannot be listed | Node | 2 | empty | `error: EACCES: permission denied, scandir '<folder>'` |
-| The folder cannot be listed | Python | 2 | empty | `no fixture *.json files found` |
+| The folder cannot be listed | Python before 3.14 | 1 | empty | traceback ending `PermissionError: [Errno 13] Permission denied: '<folder>/fixtures'` |
+| The folder cannot be listed | Python 3.14 or later | 2 | empty | `no fixture *.json files found` |
 
 A file that cannot be read is therefore reported on standard output, not on
 standard error. Its entry is one line, without the `expected:` and `observed:`
@@ -67,6 +68,15 @@ The summary line counts it as a failure, and the run goes on to the other
 files. Exit code 2 means that no fixture was checked. The wording of
 `<reason>`, and of the message for a path that does not exist, comes from each
 verifier's runtime and differs between the two.
+
+On a folder that cannot be listed the two verifiers differ, and the Python
+verifier differs with the version of Python that runs it. It first looks for a
+`fixtures` folder inside the one it was given. Before Python 3.14, which
+includes the 3.12 that CI runs, that look raises a `PermissionError` the
+verifier does not catch: the run ends with Python's traceback on standard
+error and with exit code 1, the code of a run with a `FAIL` entry, though no
+fixture was checked. Exit code 1 therefore reports `FAIL` entries only when
+standard output holds the summary line.
 
 ## Calling the Node verifier from code
 
