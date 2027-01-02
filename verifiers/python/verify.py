@@ -1117,13 +1117,10 @@ NO_VERDICT = "no verdict: expected.verifyResult is neither ACCEPT nor REJECT"
 
 def pinned_verdict(fixture: Any) -> str | None:
     """The verdict a fixture pins in expected.verifyResult, "ACCEPT" or "REJECT"
-    (compared without case), or None when it carries neither."""
+    exactly as the fixture schema spells them, or None when it carries neither."""
     expected = fixture.get("expected") if isinstance(fixture, dict) else None
     verdict = expected.get("verifyResult") if isinstance(expected, dict) else None
-    if not isinstance(verdict, str):
-        return None
-    upper = verdict.upper()
-    return upper if upper in ("ACCEPT", "REJECT") else None
+    return verdict if verdict in ("ACCEPT", "REJECT") else None
 
 
 def _reader_gone() -> None:

@@ -1127,12 +1127,10 @@ function expandPaths(args) {
 const NO_VERDICT = "no verdict: expected.verifyResult is neither ACCEPT nor REJECT";
 
 /** The verdict a fixture pins in expected.verifyResult, "ACCEPT" or "REJECT"
- *  (compared without case), or null when it carries neither. */
+ *  exactly as the fixture schema spells them, or null when it carries neither. */
 function pinnedVerdict(fixture) {
   const verdict = fixture?.expected?.verifyResult;
-  if (typeof verdict !== "string") return null;
-  const upper = verdict.toUpperCase();
-  return upper === "ACCEPT" || upper === "REJECT" ? upper : null;
+  return verdict === "ACCEPT" || verdict === "REJECT" ? verdict : null;
 }
 
 function main(argv) {
