@@ -41,6 +41,33 @@ set -o pipefail
 node verifiers/node/verify.mjs fixtures | head -3
 ```
 
+## When a run cannot read its fixtures
+
+A path that does not exist ends the run with exit code 2 and nothing on
+standard output, as the table above says. A path that exists can still hold
+something the verifier cannot read:
+
+| Case | Verifier | Exit code | Standard output | Standard error |
+| --- | --- | --- | --- | --- |
+| A fixture file cannot be opened | both | 1 | entries, load error and summary line | empty |
+| A fixture file is not JSON | both | 1 | entries, load error and summary line | empty |
+| The folder holds no `.json` file | both | 2 | empty | `no fixture *.json files found` |
+| The folder cannot be listed | Node | 2 | empty | `error: EACCES: permission denied, scandir '<folder>'` |
+| The folder cannot be listed | Python | 2 | empty | `no fixture *.json files found` |
+
+A file that cannot be read is therefore reported on standard output, not on
+standard error. Its entry is one line, without the `expected:` and `observed:`
+lines of the others:
+
+```text
+FAIL  <path>  (load error: <reason>)
+```
+
+The summary line counts it as a failure, and the run goes on to the other
+files. Exit code 2 means that no fixture was checked. The wording of
+`<reason>`, and of the message for a path that does not exist, comes from each
+verifier's runtime and differs between the two.
+
 ## Calling the Node verifier from code
 
 `verifiers/node/verify.mjs` is a module as well as the CLI. It exports
